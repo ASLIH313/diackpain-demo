@@ -1,0 +1,530 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load custom_filters %}
+
+{% block title %}DiackPain — Clôture {{ distrib.nom }}{% endblock %}
+
+{% block content %}
+<div class="topbar">
+  <div class="topbar-left">
+    <a href="{% url 'cloture' %}"
+       style="color:#EEA922;font-size:18px;margin-right:10px;text-decoration:none;">
+      <i class="ti ti-arrow-left"></i>
+    </a>
+    <div>
+      <div class="app-name">{{ distrib.nom }}</div>
+      <div class="app-sub">Clôture · {{ date_cloture|date:"d F Y" }}</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <span class="prix-badge"
+          style="font-size:12px;font-weight:500;padding:4px 12px;border-radius:20px;
+                 background:#FAEEDA;color:#633806;">
+      {{ distrib.prix_unitaire }} F / pain
+    </span>
+  </div>
+</div>
+
+<!-- Sélecteur de date -->
+<div style="background:#1C1B2E;padding:0 14px 12px;display:flex;align-items:center;gap:8px;">
+  <a href="{% url 'cloture_detail' distrib.id %}?date={{ date_prev|date:'Y-m-d' }}"
+     style="flex-shrink:0;width:34px;height:34px;display:flex;align-items:center;
+            justify-content:center;border-radius:8px;border:0.5px solid rgba(255,255,255,0.15);
+            color:#EEA922;text-decoration:none;font-size:16px;">
+    <i class="ti ti-chevron-left"></i>
+  </a>
+
+  <form method="get" action="{% url 'cloture_detail' distrib.id %}"
+        style="flex:1;display:flex;align-items:center;gap:8px;">
+    <input type="date" name="date" value="{{ date_cloture|date:'Y-m-d' }}"
+           onchange="this.form.submit()"
+           style="flex:1;background:rgba(255,255,255,0.08);border:0.5px solid rgba(255,255,255,0.15);
+                  border-radius:8px;padding:8px 10px;font-size:13px;color:#fff;
+                  text-align:center;">
+  </form>
+
+  <a href="{% url 'cloture_detail' distrib.id %}?date={{ date_next|date:'Y-m-d' }}"
+     style="flex-shrink:0;width:34px;height:34px;display:flex;align-items:center;
+            justify-content:center;border-radius:8px;border:0.5px solid rgba(255,255,255,0.15);
+            color:#EEA922;text-decoration:none;font-size:16px;
+            {% if est_futur %}opacity:0.3;pointer-events:none;{% endif %}">
+    <i class="ti ti-chevron-right"></i>
+  </a>
+
+  {% if not est_aujourdhui %}
+  <a href="{% url 'cloture_detail' distrib.id %}"
+     style="flex-shrink:0;font-size:11px;padding:8px 10px;border-radius:8px;
+            background:#EEA922;color:#1C1B2E;text-decoration:none;font-weight:600;
+            white-space:nowrap;">
+    Aujourd'hui
+  </a>
+  {% endif %}
+</div>
+
+{% if not est_aujourdhui %}
+<div style="background:#FAEEDA;padding:8px 14px;font-size:11px;color:#633806;
+            display:flex;align-items:center;gap:6px;">
+  <i class="ti ti-history"></i>
+  Vous consultez la clôture du {{ date_cloture|date:"d F Y" }}.
+</div>
+{% endif %}
+
+<!-- Onglets distributeurs -->
+<div style="background:#1C1B2E;padding:0 14px 12px;display:flex;gap:8px;overflow-x:auto;">
+  {% for d in distributeurs %}
+  <a href="{% url 'cloture_detail' d.id %}?date={{ date_cloture|date:'Y-m-d' }}"
+     style="flex-shrink:0;display:flex;flex-direction:column;align-items:center;
+            gap:3px;cursor:pointer;padding:4px 6px;border-radius:8px;text-decoration:none;">
+    <div style="width:38px;height:38px;border-radius:50%;
+                display:flex;align-items:center;justify-content:center;
+                font-size:11px;font-weight:600;
+                {% if d.id == distrib.id %}border:2px solid #EEA922;{% else %}border:2px solid transparent;{% endif %}
+                background:rgba(255,255,255,0.1);color:#fff;">
+      {{ d.nom|slice:":2"|upper }}
+    </div>
+    <span style="font-size:10px;
+                 {% if d.id == distrib.id %}color:#EEA922;{% else %}color:rgba(255,255,255,0.45);{% endif %}">
+      {{ d.nom|slice:":6" }}
+    </span>
+  </a>
+  {% endfor %}
+</div>
+
+<div class="page-body">
+
+  <!-- Profil -->
+  <div class="card" style="margin-bottom:12px;">
+    <div style="padding:12px 14px;display:flex;align-items:center;gap:12px;">
+      <div class="avatar av-distrib" style="width:44px;height:44px;font-size:14px;">
+        {{ distrib.nom|slice:":2"|upper }}
+      </div>
+      <div style="flex:1;">
+        <div style="font-size:15px;font-weight:600;">{{ distrib.nom }}</div>
+        <div style="font-size:11px;color:#6b7280;margin-top:2px;">
+          Reliquat d'hier : <strong style="color:{% if distrib.reliquat > 0 %}#C62828{% else %}#1D9E75{% endif %};">
+            {{ distrib.reliquat }} F
+          </strong>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <form method="post" action="{% url 'sauvegarder_versement' distrib.id %}">
+    {% csrf_token %}
+    <input type="hidden" name="date_cloture" value="{{ date_cloture|date:'Y-m-d' }}">
+    <input type="hidden" name="edit" value="{% if edit_mode %}1{% else %}0{% endif %}">
+
+    <!-- Bloc 1 : Sorties -->
+    <div class="card" style="margin-bottom:12px;">
+      <div class="card-header">
+        <span class="card-title">Sorties de la journée</span>
+        <span style="font-size:11px;color:#6b7280;">Souba + Nguone veille</span>
+      </div>
+      <div style="padding:4px 14px;">
+
+        <div style="display:flex;justify-content:space-between;padding:9px 0;
+                    border-bottom:0.5px solid #f3f4f6;align-items:center;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-size:10px;padding:2px 7px;border-radius:10px;
+                         background:#E6F1FB;color:#0C447C;">Karou Souba</span>
+            <span style="font-size:12px;color:#6b7280;">Pains pris ce matin</span>
+          </div>
+          <span style="font-size:13px;font-weight:600;">{{ total_souba }} pains</span>
+        </div>
+
+        <!-- Détail retraits souba -->
+        {% if retraits_souba %}
+        <div style="background:#f9fafb;padding:6px 14px 2px;border-bottom:0.5px solid #f3f4f6;">
+          {% for r in retraits_souba %}
+          <div style="display:flex;justify-content:space-between;padding:3px 0;font-size:11px;">
+            <span style="color:#6b7280;">{{ r.heure|time:"H\hi" }}</span>
+            <span style="color:#1a1a1a;">
+              {% if r.type_retrait == 'transfert' %}−{% elif r.type_retrait == 'reception' %}+{% endif %}
+              {{ r.quantite }} pains
+            </span>
+            <span style="font-size:10px;padding:1px 5px;border-radius:8px;
+                         {% if r.saisi_par.role == 'patron' %}background:#FAEEDA;color:#633806;
+                         {% else %}background:#EDE9FE;color:#3C3489;{% endif %}">
+              {{ r.saisi_par.nom }}
+            </span>
+            <span style="color:#6b7280;">{{ r.quantite }} × {{ distrib.prix_unitaire }} F</span>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        <div style="display:flex;justify-content:space-between;padding:9px 0;
+                    border-bottom:0.5px solid #f3f4f6;align-items:center;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-size:10px;padding:2px 7px;border-radius:10px;
+                         background:#EDE9FE;color:#3C3489;">Karou Nguone</span>
+            <span style="font-size:12px;color:#6b7280;">Pains soir de la veille</span>
+          </div>
+          <span style="font-size:13px;font-weight:600;">{{ total_nguone_veille }} pains</span>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;padding:9px 0;
+                    align-items:center;background:#f9fafb;margin:0 -14px;padding:9px 14px;">
+          <span style="font-size:12px;font-weight:600;">Total pains partis</span>
+          <span style="font-size:15px;font-weight:600;">{{ total_parti }} pains</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bloc 2 : Pains retournés -->
+    <div style="background:#fff;border:0.5px solid #A8D5BC;border-radius:12px;
+                margin-bottom:12px;overflow:hidden;">
+      <div style="padding:10px 14px;border-bottom:0.5px solid #A8D5BC;
+                  background:#F0FBF4;display:flex;justify-content:space-between;">
+        <span style="font-size:12px;font-weight:600;color:#085041;">
+          <i class="ti ti-arrow-back-up"></i> Pains retournés
+        </span>
+        <span style="font-size:11px;color:#3A7A5A;">Invendus rapportés</span>
+      </div>
+      <div style="padding:14px;">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+          <input type="number" name="pains_retournes" min="0"
+                 value="{{ versement.pains_retournes }}"
+                 style="flex:1;background:#f9fafb;border:0.5px solid #A8D5BC;
+                        border-radius:8px;padding:11px 14px;font-size:20px;
+                        font-weight:600;text-align:right;"
+                 oninput="recalcul()"
+                 {% if verrouille %}disabled{% endif %}>
+          <span style="font-size:13px;color:#6b7280;white-space:nowrap;">pains rendus</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:8px 12px;
+                    background:#f9fafb;border-radius:8px;border:0.5px solid #e5e7eb;">
+          <span style="font-size:12px;color:#6b7280;">Pains effectivement vendus</span>
+          <span style="font-size:14px;font-weight:600;color:#085041;" id="pains_vendus_display">
+            {{ versement.pains_vendus }} pains
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bloc 3 : Calcul versement -->
+    <div class="card" style="margin-bottom:12px;">
+      <div class="card-header">
+        <span class="card-title">Calcul du versement</span>
+        <span style="font-size:11px;color:#6b7280;">Automatique</span>
+      </div>
+      <div style="padding:4px 14px;">
+        <div style="display:flex;justify-content:space-between;padding:9px 0;
+                    border-bottom:0.5px solid #f3f4f6;">
+          <span style="font-size:12px;color:#6b7280;">Total pains vendus</span>
+          <span style="font-size:13px;font-weight:600;" id="calc_vendus">
+            {{ versement.pains_vendus }} pains
+          </span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:9px 0;
+                    border-bottom:0.5px solid #f3f4f6;">
+          <span style="font-size:12px;color:#6b7280;">× Prix unitaire</span>
+          <span style="font-size:13px;font-weight:600;" id="calc_base">
+            × {{ distrib.prix_unitaire }} F = {{ versement.pains_vendus|mult:distrib.prix_unitaire }} F
+          </span>
+        </div>
+        {% if versement.reliquat_anterieur > 0 %}
+        <div style="display:flex;justify-content:space-between;padding:9px 0;
+                    border-bottom:0.5px solid #f3f4f6;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-size:10px;padding:2px 7px;border-radius:10px;
+                         background:#FCEBEB;color:#791F1F;">Reliquat</span>
+            <span style="font-size:12px;color:#6b7280;">Reporté d'hier</span>
+          </div>
+          <span style="font-size:13px;font-weight:600;color:#C62828;">
+            + {{ versement.reliquat_anterieur }} F
+          </span>
+        </div>
+        {% endif %}
+        <div style="display:flex;justify-content:space-between;padding:9px 0;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-size:10px;padding:2px 7px;border-radius:10px;
+                         background:#F0FBF4;color:#1A5C35;">Frais</span>
+            <span style="font-size:12px;color:#6b7280;">À la charge du patron</span>
+          </div>
+          <span style="font-size:13px;font-weight:600;color:#1D9E75;" id="calc_frais">
+            − {{ versement.total_frais }} F
+          </span>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;padding:12px 14px;
+                  background:#f9fafb;border-top:0.5px solid #e5e7eb;">
+        <span style="font-size:13px;font-weight:600;">Total à verser</span>
+        <span style="font-size:20px;font-weight:600;color:#1C1B2E;" id="montant_attendu_display">
+          {{ versement.montant_attendu }} F
+        </span>
+      </div>
+    </div>
+
+    <!-- Bloc 4 : Frais (dynamic lines) -->
+    <div class="card" style="margin-bottom:12px;">
+      <div class="card-header">
+        <span class="card-title">Frais à déduire</span>
+        <span style="font-size:11px;color:#6b7280;">Charge du patron</span>
+      </div>
+      <div style="padding:12px 14px;">
+        <div id="fraisList">
+          {% for f in frais_lines %}
+          <div class="frais-item" style="display:flex;gap:8px;margin-bottom:8px;align-items:center;">
+            <input type="number" min="0" class="frais-amount" value="{{ f.amount }}"
+                   placeholder="Montant" style="width:120px;padding:10px;border-radius:8px;border:0.5px solid #e5e7eb;text-align:right;" {% if verrouille %}disabled{% endif %}>
+            <input type="text" class="frais-text" value="{{ f.label }}"
+                   placeholder="Libellé (ex: transport)" style="flex:1;padding:10px;border-radius:8px;border:0.5px solid #e5e7eb;" {% if verrouille %}disabled{% endif %}>
+            <button type="button" class="frais-remove" style="padding:8px 10px;border-radius:8px;border:0;background:#fff;color:#C62828;">✕</button>
+          </div>
+          {% endfor %}
+        </div>
+
+        <div style="margin-top:10px;display:flex;justify-content:flex-end;gap:8px;align-items:center;">
+          <button type="button" onclick="addFraisRow()"
+                  style="padding:8px 12px;border-radius:8px;background:#EEF2FF;border:0.5px solid #E5E7EB;">+ Ajouter un frais</button>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;padding:8px 10px;
+                    background:#f9fafb;border-radius:8px;border:0.5px solid #e5e7eb;margin-top:12px;">
+          <span style="font-size:12px;color:#6b7280;">Total frais déduits</span>
+          <span style="font-size:14px;font-weight:600;color:#1D9E75;" id="total_frais_display">− {{ versement.total_frais }} F</span>
+        </div>
+
+        <input type="hidden" name="frais" id="frais_input" value="{{ versement.total_frais }}">
+        <input type="hidden" name="frais_items" id="frais_items_input" value="[]">
+      </div>
+    </div>
+
+    <!-- Bloc 5 : Versement réel -->
+    {% if not verrouille %}
+    <div class="card" style="margin-bottom:12px;">
+      <div class="card-header">
+        <span class="card-title">Saisir le versement réel</span>
+      </div>
+      <div style="padding:14px;">
+        <div style="display:flex;justify-content:space-between;padding:10px 12px;
+                    background:#1C1B2E;border-radius:8px;margin-bottom:12px;">
+          <span style="font-size:12px;color:rgba(255,255,255,0.6);">
+            Montant attendu de {{ distrib.nom }}
+          </span>
+          <span style="font-size:20px;font-weight:600;color:#EEA922;" id="attendu_final">
+            {{ versement.montant_attendu }} F
+          </span>
+        </div>
+
+        <div style="font-size:11px;color:#6b7280;margin-bottom:5px;">
+          Montant versé (FCFA)
+        </div>
+        <input type="number" name="montant_verse" min="0"
+               value="{{ versement.montant_verse }}"
+               style="width:100%;background:#f9fafb;border:0.5px solid #e5e7eb;
+                      border-radius:8px;padding:11px 14px;font-size:20px;
+                      font-weight:600;text-align:right;margin-bottom:10px;"
+               oninput="updateEcart(this.value)"
+               placeholder="0">
+
+        <div id="ecart_box" style="display:flex;justify-content:space-between;
+             padding:10px 12px;border-radius:8px;margin-bottom:12px;
+             background:#FCEBEB;border:0.5px solid #EAA8A8;">
+          <span style="font-size:12px;font-weight:600;color:#791F1F;" id="ecart_label">
+            Reliquat restant
+          </span>
+          <span style="font-size:16px;font-weight:600;color:#A32D2D;" id="ecart_val">
+            {{ versement.montant_attendu }} F
+          </span>
+        </div>
+
+        <button type="submit" name="action" value="sauvegarder"
+                style="width:100%;padding:11px;background:#f9fafb;color:#1a1a1a;
+                       border:0.5px solid #e5e7eb;border-radius:8px;font-size:13px;
+                       cursor:pointer;margin-bottom:8px;">
+          Sauvegarder sans clôturer
+        </button>
+        <button type="submit" name="action" value="cloture"
+                style="width:100%;padding:14px;background:#1C1B2E;color:#EEA922;
+                       border:none;border-radius:8px;font-size:14px;font-weight:600;
+                       cursor:pointer;">
+          {% if edit_mode %}
+            ✓ Enregistrer la correction & reclôturer
+          {% else %}
+            ✓ Valider & Clôturer la journée de {{ distrib.nom }}
+          {% endif %}
+        </button>
+      </div>
+    </div>
+    {% else %}
+    <div style="background:#E1F5EE;border:0.5px solid #A8D5BC;border-radius:12px;
+                padding:16px;text-align:center;margin-bottom:12px;">
+      <i class="ti ti-check" style="font-size:24px;color:#1D9E75;"></i>
+      <div style="font-size:14px;font-weight:600;color:#085041;margin-top:6px;">
+        Journée clôturée
+      </div>
+      <div style="font-size:12px;color:#3A7A5A;margin-top:4px;">
+        Versé : {{ versement.montant_verse }} F ·
+        Reliquat : {{ versement.nouveau_reliquat }} F
+        {% if versement.valide_par %}
+          <br>Par {{ versement.valide_par.nom }} · {{ versement.date_cloture|date:"d/m/Y H:i" }}
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+  </form>
+
+  {% if versement.est_cloture and not edit_mode %}
+  <form method="post" action="{% url 'deverrouiller_versement' distrib.id %}" style="margin-bottom:12px;">
+    {% csrf_token %}
+    <input type="hidden" name="date_cloture" value="{{ date_cloture|date:'Y-m-d' }}">
+    <button type="submit"
+            style="width:100%;padding:12px;background:#FCEBEB;color:#791F1F;
+                   border:0.5px solid #EAA8A8;border-radius:8px;font-size:13px;
+                   font-weight:600;cursor:pointer;">
+      <i class="ti ti-lock-open"></i> Déverrouiller pour modifier cette journée
+    </button>
+  </form>
+  {% endif %}
+
+  {% if edit_mode %}
+  <div style="background:#FAEEDA;border:0.5px solid #f0d090;border-radius:8px;
+              padding:10px 14px;margin-bottom:12px;font-size:12px;color:#633806;
+              display:flex;align-items:center;gap:6px;">
+    <i class="ti ti-edit"></i>
+    Mode correction activé — les champs sont modifiables.
+  </div>
+  {% endif %}
+
+  {% if historique_corrections %}
+  <div style="background:#fff;border:0.5px solid var(--border);border-radius:8px;
+              margin-bottom:12px;overflow:hidden;">
+    <div style="padding:10px 14px;border-bottom:0.5px solid var(--border);
+                font-size:12px;font-weight:600;color:#1a1a1a;display:flex;
+                align-items:center;gap:6px;">
+      <i class="ti ti-history" style="color:#6b7280;"></i>
+      Historique des corrections ({{ historique_corrections|length }})
+    </div>
+    {% for h in historique_corrections %}
+    <div style="padding:10px 14px;font-size:12px;
+                {% if not forloop.last %}border-bottom:0.5px solid var(--border);{% endif %}">
+      <div style="color:#6b7280;margin-bottom:3px;">
+        {{ h.modifie_le|date:"d/m/Y H:i" }} · {{ h.modifie_par.nom|default:"?" }}
+      </div>
+      <div style="color:#1a1a1a;">
+        Versé : {{ h.ancien_montant_verse }} F → {{ h.nouveau_montant_verse }} F
+        <span style="color:{% if h.ecart_montant_verse >= 0 %}#1D9E75{% else %}#C62828{% endif %};">
+          ({{ h.ecart_montant_verse|stringformat:"+d" }} F)
+        </span>
+      </div>
+      <div style="color:#1a1a1a;">
+        Reliquat : {{ h.ancien_reliquat }} F → {{ h.nouveau_reliquat }} F
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- je penses qu'il est mieux de pas le mettre pour éviter les confusions, surtout si le patron n'est pas censé toucher à la partie session
+  Lien vers les sessions de cette journée 
+  <a href="{% url 'sessions_type' 'souba' %}?date={{ date_cloture|date:'Y-m-d' }}"
+     style="display:block;text-align:center;padding:12px;color:#1C1B2E;
+            text-decoration:none;font-size:13px;border:0.5px solid #e5e7eb;
+            border-radius:8px;background:#fff;margin-bottom:12px;">
+    <i class="ti ti-basket"></i> Modifier les sessions de ce jour ({{ date_cloture|date:"d/m" }})
+  </a>-->
+
+  <!-- Navigation entre distributeurs -->
+  <div style="display:flex;justify-content:space-between;align-items:center;
+              padding:10px 0;margin-bottom:12px;">
+    <a href="{% url 'cloture' %}?date={{ date_cloture|date:'Y-m-d' }}" class="btn-secondary">← Retour à la liste</a>
+    <span style="font-size:12px;color:#6b7280;">
+      {% for d in distributeurs %}
+        {% if d.id == distrib.id %}{{ forloop.counter }} / {{ distributeurs.count }}{% endif %}
+      {% endfor %}
+    </span>
+  </div>
+
+</div>
+
+<nav class="bottom-nav">
+  <a href="{% url 'dashboard_patron' %}" class="nav-item"><i class="ti ti-layout-dashboard"></i><span>Accueil</span></a>
+  <a href="{% url 'sessions' %}" class="nav-item"><i class="ti ti-basket"></i><span>Sessions</span></a>
+  <a href="{% url 'cloture' %}" class="nav-item active"><i class="ti ti-checkup-list"></i><span>Clôture</span></a>
+  <a href="{% url 'fiche_paie_liste' %}" class="nav-item"><i class="ti ti-wallet"></i><span>Paie</span></a>
+  <!-- <a href="{% url 'boutique' %}" class="nav-item nav-boutique"><i class="ti ti-building-store"></i><span>Boutique</span></a> -->
+  <a href="{% url 'historique' %}" class="nav-item"><i class="ti ti-history"></i><span>Historique</span></a>
+</nav>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+var totalParti  = {{ total_parti }};
+var prix        = {{ distrib.prix_unitaire }};
+var reliquat    = {{ versement.reliquat_anterieur }};
+var montantAttendu = {{ versement.montant_attendu }};
+var isLocked = {% if verrouille %}true{% else %}false{% endif %};
+
+function addFraisRow(amount, text){
+  if(isLocked) return;
+  var container = document.getElementById('fraisList');
+  var row = document.createElement('div');
+  row.className = 'frais-item';
+  row.style.display = 'flex'; row.style.gap = '8px'; row.style.marginBottom = '8px'; row.style.alignItems = 'center';
+  row.innerHTML = `\
+    <input type="number" min="0" class="frais-amount" value="${amount || ''}" placeholder="Montant" style="width:120px;padding:10px;border-radius:8px;border:0.5px solid #e5e7eb;text-align:right;">\
+    <input type="text" class="frais-text" value="${text || ''}" placeholder="Libellé (ex: transport)" style="flex:1;padding:10px;border-radius:8px;border:0.5px solid #e5e7eb;">\
+    <button type="button" class="frais-remove" style="padding:8px 10px;border-radius:8px;border:0;background:#fff;color:#C62828;">✕</button>`;
+  container.appendChild(row);
+  row.querySelector('.frais-amount').addEventListener('input', updateFraisTotals);
+  row.querySelector('.frais-text').addEventListener('input', updateFraisTotals);
+  row.querySelector('.frais-remove').addEventListener('click', function(){ row.remove(); updateFraisTotals(); });
+  updateFraisTotals();
+}
+
+function updateFraisTotals(){
+  var amounts = Array.from(document.querySelectorAll('.frais-amount'));
+  var total = amounts.reduce(function(sum, inp){ var v = parseInt(inp.value) || 0; return sum + v; }, 0);
+  var totalEl = document.getElementById('total_frais_display'); if(totalEl) totalEl.textContent = '− ' + total.toLocaleString('fr-FR') + ' F';
+  var calcFraisEl = document.getElementById('calc_frais'); if(calcFraisEl) calcFraisEl.textContent = '− ' + total.toLocaleString('fr-FR') + ' F';
+  var fraisInput = document.getElementById('frais_input'); var fraisItems = document.getElementById('frais_items_input');
+  if(fraisInput) fraisInput.value = total; if(fraisItems){
+    var items = Array.from(document.querySelectorAll('.frais-item')).map(function(row){
+      return { amount: parseInt(row.querySelector('.frais-amount').value) || 0, text: row.querySelector('.frais-text').value || '' };
+    });
+    fraisItems.value = JSON.stringify(items);
+  }
+
+  // Recalculate montant attendu
+  var retournes = parseInt(document.querySelector('[name="pains_retournes"]').value) || 0;
+  var vendus    = totalParti - retournes; if(vendus < 0) vendus = 0;
+  var base = vendus * prix;
+  var attendu = base + reliquat - total; if(attendu < 0) attendu = 0;
+  montantAttendu = attendu;
+  var el = document.getElementById('pains_vendus_display'); if (el) el.textContent = vendus + ' pains';
+  var el2 = document.getElementById('calc_vendus'); if (el2) el2.textContent = vendus + ' pains';
+  var el3 = document.getElementById('calc_base'); if (el3) el3.textContent = '× ' + prix + ' F = ' + base.toLocaleString('fr-FR') + ' F';
+  var el6 = document.getElementById('montant_attendu_display'); if (el6) el6.textContent = attendu.toLocaleString('fr-FR') + ' F';
+  var el7 = document.getElementById('attendu_final'); if (el7) el7.textContent = attendu.toLocaleString('fr-FR') + ' F';
+
+  var verse = parseInt(document.querySelector('[name="montant_verse"]')?.value) || 0; updateEcart(verse);
+}
+
+function updateEcart(verse){
+  verse = parseInt(verse) || 0; var ecart = montantAttendu - verse;
+  var box = document.getElementById('ecart_box'); var lbl = document.getElementById('ecart_label'); var val = document.getElementById('ecart_val');
+  if (!box) return;
+  if (verse === 0) { box.style.background = '#FCEBEB'; box.style.borderColor = '#EAA8A8'; lbl.style.color = '#791F1F'; lbl.textContent = 'Reliquat restant'; val.style.color = '#A32D2D'; val.textContent = montantAttendu.toLocaleString('fr-FR') + ' F'; }
+  else if (ecart > 0) { box.style.background = '#FCEBEB'; box.style.borderColor = '#EAA8A8'; lbl.style.color = '#791F1F'; lbl.textContent = '⚠ Reliquat — reporté demain'; val.style.color = '#A32D2D'; val.textContent = ecart.toLocaleString('fr-FR') + ' F'; }
+  else if (ecart < 0) { box.style.background = '#E1F5EE'; box.style.borderColor = '#A8D5BC'; lbl.style.color = '#085041'; lbl.textContent = '✓ Surplus versé'; val.style.color = '#085041'; val.textContent = '+' + Math.abs(ecart).toLocaleString('fr-FR') + ' F'; }
+  else { box.style.background = '#E1F5EE'; box.style.borderColor = '#A8D5BC'; lbl.style.color = '#085041'; lbl.textContent = '✓ Soldé intégralement'; val.style.color = '#085041'; val.textContent = '0 F'; }
+}
+
+document.addEventListener('DOMContentLoaded', function(){
+  // Attach remove handlers for server-rendered rows
+  Array.from(document.querySelectorAll('.frais-item')).forEach(function(row){
+    var btn = row.querySelector('.frais-remove');
+    if(btn) btn.addEventListener('click', function(){ row.remove(); updateFraisTotals(); });
+    var amt = row.querySelector('.frais-amount'); if(amt) amt.addEventListener('input', updateFraisTotals);
+    var txt = row.querySelector('.frais-text'); if(txt) txt.addEventListener('input', updateFraisTotals);
+  });
+  // ensure at least one row
+  if(document.querySelectorAll('.frais-item').length === 0) addFraisRow();
+  var pr = document.querySelector('[name="pains_retournes"]'); if(pr) pr.addEventListener('input', updateFraisTotals);
+  var form = document.querySelector('form'); if(form) form.addEventListener('submit', function(){ updateFraisTotals(); });
+});
+</script>
+{% endblock %}

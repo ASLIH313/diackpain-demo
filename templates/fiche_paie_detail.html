@@ -1,0 +1,296 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}DiackPain — Paie {{ distrib.nom }} — {{ mois_nom }} {{ annee }}{% endblock %}
+
+{% block content %}
+<div class="topbar">
+  <div class="topbar-left">
+    <a href="{% url 'fiche_paie_liste' %}?mois={{ mois }}&annee={{ annee }}"
+       style="color:#EEA922;font-size:18px;margin-right:10px;text-decoration:none;">
+      <i class="ti ti-arrow-left"></i>
+    </a>
+    <div>
+      <div class="app-name">{{ distrib.nom }}</div>
+      <div class="app-sub">Paie {{ mois_nom }} {{ annee }}</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="role-pill">
+      <i class="ti ti-shield-check"></i> {{ request.user.nom }}
+    </div>
+  </div>
+</div>
+
+<div class="page-body">
+
+  <!-- ── En-tête : statut de la fiche ─────────────────────────────────── -->
+  {% if est_verse %}
+  <div style="background:#ECFDF5;border:1px solid #6EE7B7;border-radius:12px;
+              padding:12px 14px;margin-bottom:14px;display:flex;
+              align-items:center;gap:10px;">
+    <i class="ti ti-circle-check" style="color:#059669;font-size:22px;flex-shrink:0;"></i>
+    <div>
+      <div style="font-size:13px;font-weight:600;color:#065F46;">Paie versée</div>
+      <div style="font-size:11px;color:#059669;margin-top:1px;">
+        le {{ date_versement|date:"d F Y à H:i" }}
+        {% if verse_par %} par {{ verse_par.nom }}{% endif %}
+        {% if reliquat_reporte > 0 %}
+          · Reporté : <strong>{{ reliquat_reporte }} F</strong>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div style="background:#FFF7ED;border:1px solid #FCD34D;border-radius:12px;
+              padding:12px 14px;margin-bottom:14px;display:flex;
+              align-items:center;gap:10px;">
+    <i class="ti ti-clock" style="color:#D97706;font-size:22px;flex-shrink:0;"></i>
+    <div style="font-size:13px;font-weight:600;color:#92400E;">Paie en attente de versement</div>
+  </div>
+  {% endif %}
+
+  <!-- ── Présence du mois ───────────────────────────────────────────────── -->
+  <div class="card" style="margin-bottom:14px;">
+    <div class="card-header">
+      <span class="card-title"><i class="ti ti-calendar-check" style="margin-right:6px;"></i>Présence</span>
+      <span style="font-size:11px;color:#6b7280;">{{ mois_nom }} {{ annee }}</span>
+    </div>
+    <div style="padding:0 14px 14px;">
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px;">
+        <div style="text-align:center;background:#f9fafb;border-radius:8px;padding:10px 4px;">
+          <div style="font-size:18px;font-weight:700;color:#1a1a1a;">{{ jours_ouverts }}</div>
+          <div style="font-size:10px;color:#9ca3af;">Jours ouverts</div>
+        </div>
+        <div style="text-align:center;background:#ECFDF5;border-radius:8px;padding:10px 4px;">
+          <div style="font-size:18px;font-weight:700;color:#059669;">{{ jours_presents }}</div>
+          <div style="font-size:10px;color:#6b7280;">Présents</div>
+        </div>
+        <div style="text-align:center;background:#FEF2F2;border-radius:8px;padding:10px 4px;">
+          <div style="font-size:18px;font-weight:700;color:#C62828;">{{ jours_absent }}</div>
+          <div style="font-size:10px;color:#6b7280;">Absences</div>
+        </div>
+        <div style="text-align:center;background:#FFF7ED;border-radius:8px;padding:10px 4px;">
+          <div style="font-size:18px;font-weight:700;color:#D97706;">{{ jours_retard }}</div>
+          <div style="font-size:10px;color:#6b7280;">Retards</div>
+        </div>
+      </div>
+      {% if jours_ouverts > 0 %}
+      <div style="background:#f3f4f6;border-radius:6px;height:8px;overflow:hidden;">
+        <div style="width:{{ taux_presence }}%;height:100%;
+                    background:{% if taux_presence >= 80 %}#1D9E75{% elif taux_presence >= 50 %}#EEA922{% else %}#C62828{% endif %};
+                    border-radius:6px;transition:width 0.3s;"></div>
+      </div>
+      <div style="font-size:11px;color:#6b7280;margin-top:4px;text-align:right;">
+        {{ taux_presence }}% de présence
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- ── Calcul de la paie ──────────────────────────────────────────────── -->
+  <div class="card" style="margin-bottom:14px;">
+    <div class="card-header">
+      <span class="card-title"><i class="ti ti-calculator" style="margin-right:6px;"></i>Calcul de la paie</span>
+    </div>
+    <div style="padding:0 14px 14px;">
+
+      <!-- Salaire brut -->
+      <div style="display:flex;justify-content:space-between;align-items:center;
+                  padding:10px 0;border-bottom:0.5px solid #f3f4f6;">
+        <div>
+          <div style="font-size:13px;color:#1a1a1a;">Salaire brut</div>
+          <div style="font-size:11px;color:#9ca3af;">
+            {{ jours_presents }} j. × {{ salaire_journalier }} F/jour
+          </div>
+        </div>
+        <div style="font-size:15px;font-weight:700;color:#1a1a1a;">
+          + {{ salaire_brut }} F
+        </div>
+      </div>
+
+      <!-- Reliquat du mois -->
+      <div style="display:flex;justify-content:space-between;align-items:center;
+                  padding:10px 0;border-bottom:0.5px solid #f3f4f6;">
+        <div>
+          <div style="font-size:13px;color:#1a1a1a;">Reliquat du mois</div>
+          <div style="font-size:11px;color:#9ca3af;">Dettes générées en {{ mois_nom }}</div>
+        </div>
+        <div style="font-size:15px;font-weight:700;
+                    color:{% if reliquat_du_mois > 0 %}#C62828{% else %}#9ca3af{% endif %};">
+          {% if reliquat_du_mois > 0 %}- {{ reliquat_du_mois }} F{% else %}0 F{% endif %}
+        </div>
+      </div>
+
+      <!-- Reliquat cumulé antérieur -->
+      <div style="display:flex;justify-content:space-between;align-items:center;
+                  padding:10px 0;border-bottom:0.5px solid #f3f4f6;">
+        <div>
+          <div style="font-size:13px;color:#1a1a1a;">Dettes antérieures</div>
+          <div style="font-size:11px;color:#9ca3af;">Reliquat cumulé des mois précédents</div>
+        </div>
+        <div style="font-size:15px;font-weight:700;
+                    color:{% if reliquat_cumule > 0 %}#C62828{% else %}#9ca3af{% endif %};">
+          {% if reliquat_cumule > 0 %}- {{ reliquat_cumule }} F{% else %}0 F{% endif %}
+        </div>
+      </div>
+
+      <!-- Total net -->
+      <div style="display:flex;justify-content:space-between;align-items:center;
+                  padding:14px 0 4px;margin-top:4px;">
+        <div style="font-size:15px;font-weight:700;color:#1a1a1a;">Salaire net à verser</div>
+        <div style="font-size:22px;font-weight:800;
+                    color:{% if salaire_net > 0 %}#1D9E75{% else %}#9ca3af{% endif %};">
+          {{ salaire_net }} F
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Activité pains du mois ─────────────────────────────────────────── -->
+  <div class="card" style="margin-bottom:14px;">
+    <div class="card-header">
+      <span class="card-title"><i class="ti ti-bread" style="margin-right:6px;"></i>Activité du mois</span>
+      <span style="font-size:11px;color:#6b7280;">{{ versements_mois_count }} jour{% if versements_mois_count > 1 %}s{% endif %}</span>
+    </div>
+    <div style="padding:0 14px 14px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:14px;">
+        <div style="text-align:center;background:#f9fafb;border-radius:8px;padding:10px 4px;">
+          <div style="font-size:18px;font-weight:700;color:#1a1a1a;">{{ total_pains_vendus }}</div>
+          <div style="font-size:10px;color:#9ca3af;">Pains vendus</div>
+        </div>
+        <div style="text-align:center;background:#FFF7ED;border-radius:8px;padding:10px 4px;">
+          <div style="font-size:16px;font-weight:700;color:#B45309;">{{ total_pains_retournes }}</div>
+          <div style="font-size:10px;color:#6b7280;">Pains retournés</div>
+        </div>
+        <div style="text-align:center;background:#ECFDF5;border-radius:8px;padding:10px 4px;">
+          <div style="font-size:16px;font-weight:700;color:#059669;">{{ total_montant_verse }} F</div>
+          <div style="font-size:10px;color:#6b7280;">Encaissé</div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">
+        <div style="text-align:center;
+                    background:{% if reliquat_du_mois > 0 %}#FEF2F2{% else %}#f9fafb{% endif %};
+                    border-radius:8px;padding:10px 4px;">
+          <div style="font-size:16px;font-weight:700;
+                      color:{% if reliquat_du_mois > 0 %}#C62828{% else %}#9ca3af{% endif %};">
+            {{ reliquat_du_mois }} F
+          </div>
+          <div style="font-size:10px;color:#6b7280;">Reliquat du mois</div>
+        </div>
+        <div style="text-align:center;background:#f0f9ff;border-radius:8px;padding:10px 4px;">
+          <div style="font-size:16px;font-weight:700;color:#0284c7;">{{ total_montant_attendu }} F</div>
+          <div style="font-size:10px;color:#6b7280;">Montant attendu</div>
+        </div>
+      </div>
+
+      <!-- Tableau des versements journaliers -->
+      {% if versements_mois %}
+      <div style="overflow-x:auto;">
+        <table style="width:100%;border-collapse:collapse;font-size:11px;">
+          <thead>
+            <tr style="color:#9ca3af;text-align:left;border-bottom:1px solid #f3f4f6;">
+              <th style="padding:6px 4px;">Date</th>
+              <th style="padding:6px 4px;text-align:center;">Pains</th>
+              <th style="padding:6px 4px;text-align:right;">Attendu</th>
+              <th style="padding:6px 4px;text-align:right;">Versé</th>
+              <th style="padding:6px 4px;text-align:right;">Reliquat</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for v in versements_mois %}
+            <tr style="border-bottom:0.5px solid #f9fafb;">
+              <td style="padding:7px 4px;color:#1a1a1a;white-space:nowrap;">
+                {{ v.journee.date|date:"d/m" }}
+              </td>
+              <td style="padding:7px 4px;text-align:center;font-weight:600;">
+                {{ v.pains_vendus }}
+              </td>
+              <td style="padding:7px 4px;text-align:right;color:#6b7280;">
+                {{ v.montant_attendu }} F
+              </td>
+              <td style="padding:7px 4px;text-align:right;font-weight:600;">
+                {{ v.montant_verse }} F
+              </td>
+              <td style="padding:7px 4px;text-align:right;
+                         color:{% if v.nouveau_reliquat > 0 %}#C62828{% elif v.nouveau_reliquat < 0 %}#059669{% else %}#9ca3af{% endif %};
+                         font-weight:{% if v.nouveau_reliquat != 0 %}600{% else %}400{% endif %};">
+                {% if v.nouveau_reliquat != 0 %}{{ v.nouveau_reliquat }} F{% else %}—{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div style="text-align:center;padding:20px;color:#9ca3af;font-size:12px;">
+        Aucune clôture enregistrée ce mois.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- ── Action : Marquer comme versé ─────────────────────────────────── -->
+  <div class="card" style="margin-bottom:80px;">
+    <div class="card-header">
+      <span class="card-title">
+        <i class="ti ti-cash" style="margin-right:6px;"></i>
+        {% if est_verse %}Modifier le versement{% else %}Verser la paie{% endif %}
+      </span>
+    </div>
+    <div style="padding:0 14px 16px;">
+
+      {% if est_verse %}
+      <div style="font-size:12px;color:#6b7280;margin-bottom:12px;">
+        La paie a déjà été versée. Vous pouvez modifier le reliquat reporté si nécessaire.
+      </div>
+      {% else %}
+      <div style="font-size:12px;color:#6b7280;margin-bottom:12px;">
+        Indiquez le montant à reporter si la totalité du reliquat n'est pas déduite.
+        Si tout est soldé, laissez à 0.
+      </div>
+      {% endif %}
+
+      <form method="post" action="{% url 'marquer_paie_versee' distrib.id %}">
+        {% csrf_token %}
+        <input type="hidden" name="mois"  value="{{ mois }}">
+        <input type="hidden" name="annee" value="{{ annee }}">
+
+        <label style="font-size:12px;font-weight:600;color:#374151;
+                      display:block;margin-bottom:6px;">
+          Reliquat reporté au mois prochain (F)
+        </label>
+        <input type="number" name="reliquat_reporte"
+               value="{{ reliquat_reporte }}" min="0"
+               style="width:100%;background:#f9fafb;border:1px solid #e5e7eb;
+                      border-radius:10px;padding:11px 14px;font-size:15px;
+                      color:#1a1a1a;box-sizing:border-box;margin-bottom:14px;">
+
+        <div style="background:#FFF7ED;border-radius:8px;padding:10px 12px;
+                    margin-bottom:14px;font-size:12px;color:#92400E;">
+          <i class="ti ti-info-circle" style="margin-right:4px;"></i>
+          Le reliquat du distributeur sera mis à jour avec ce montant.
+          Mettez <strong>0</strong> pour tout remettre à zéro.
+        </div>
+
+        <button type="submit"
+                style="width:100%;background:#1D9E75;color:#fff;border:none;
+                       border-radius:12px;padding:14px;font-size:15px;
+                       font-weight:700;cursor:pointer;letter-spacing:0.3px;">
+          <i class="ti ti-check" style="margin-right:6px;"></i>
+          {% if est_verse %}Mettre à jour{% else %}Marquer comme versé{% endif %}
+        </button>
+      </form>
+    </div>
+  </div>
+
+</div>
+
+<nav class="bottom-nav">
+  <a href="{% url 'dashboard_patron' %}" class="nav-item"><i class="ti ti-layout-dashboard"></i><span>Accueil</span></a>
+  <a href="{% url 'sessions' %}" class="nav-item"><i class="ti ti-basket"></i><span>Sessions</span></a>
+  <a href="{% url 'cloture' %}" class="nav-item"><i class="ti ti-checkup-list"></i><span>Clôture</span></a>
+  <a href="{% url 'fiche_paie_liste' %}" class="nav-item active"><i class="ti ti-wallet"></i><span>Paie</span></a>
+  <a href="{% url 'historique' %}" class="nav-item"><i class="ti ti-history"></i><span>Historique</span></a>
+</nav>
+{% endblock %}

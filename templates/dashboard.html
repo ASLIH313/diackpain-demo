@@ -1,0 +1,279 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load custom_filters %}
+
+{% block title %}DiackPain — Tableau de bord{% endblock %}
+
+{% block content %}
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="app-name">DiackPain</div>
+    <div class="app-sub">Tableau de bord · {{ request.user.get_role_display }}</div>
+  </div>
+  <div class="topbar-right">
+    <div class="top-day">{{ today|date:"l" }}</div>
+    <div class="top-date">{{ today|date:"d F Y" }}</div>
+  </div>
+</div>
+
+<div class="role-bar">
+  <div class="role-pill">
+    <i class="ti ti-shield-check"></i>
+    {{ request.user.get_role_display }} — {{ request.user.nom }}
+  </div>
+  <a href="{% url 'logout' %}" style="font-size:11px;color:rgba(255,255,255,0.4);text-decoration:none;">
+    <i class="ti ti-logout"></i> Déconnexion
+  </a>
+</div>
+
+<div class="search-zone">
+  <div class="search-wrap">
+    <i class="ti ti-search search-icon"></i>
+    <input type="text" id="searchDistrib" placeholder="Rechercher distributeur, montant..."
+           oninput="filterDistrib(this.value)">
+  </div>
+</div>
+
+<div class="page-body">
+
+  {% if reliquats %}
+  <div class="alert-bar">
+    <i class="ti ti-alert-triangle"></i>
+    <span>
+      Reliquats actifs —
+      {% for d in reliquats %}
+        {{ d.nom }} : {{ d.reliquat }} F{% if not forloop.last %} · {% endif %}
+      {% endfor %}
+    </span>
+  </div>
+  {% endif %}
+
+  <!-- Sessions du jour -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+
+    <div class="card" style="cursor:pointer;" onclick="window.location='{% url 'sessions_type' 'souba' %}'">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Karou Souba</div>
+          <div style="font-size:10px;color:#6b7280;">Aube — 13h30</div>
+        </div>
+        {% if session_souba %}
+          <span class="badge badge-done">Actif</span>
+        {% else %}
+          <span class="badge badge-pending">Pas encore</span>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        {% if session_souba %}
+          <div style="display:flex;justify-content:space-between;padding:2px 0;font-size:12px;">
+            <span style="color:#6b7280;">Pains sortis</span>
+            <span style="font-weight:500;">{{ session_souba.total_pains_sortis }}</span>
+          </div>
+        {% else %}
+          <div style="font-size:12px;color:#9ca3af;text-align:center;padding:8px 0;">
+            Session non démarrée
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card" style="cursor:pointer;" onclick="window.location='{% url 'sessions_type' 'nguone' %}'">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Karou Nguone</div>
+          <div style="font-size:10px;color:#6b7280;">14h30 — 18h</div>
+        </div>
+        {% if session_nguone %}
+          <span class="badge badge-live">En cours</span>
+        {% else %}
+          <span class="badge badge-pending">Pas encore</span>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        {% if session_nguone %}
+          <div style="display:flex;justify-content:space-between;padding:2px 0;font-size:12px;">
+            <span style="color:#6b7280;">Pains sortis</span>
+            <span style="font-weight:500;">{{ session_nguone.total_pains_sortis }}</span>
+          </div>
+        {% else %}
+          <div style="font-size:12px;color:#9ca3af;text-align:center;padding:8px 0;">
+            Session non démarrée
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Bilan J-1 -->
+  {% if journee_hier %}
+  <div class="card" style="margin-bottom:10px;">
+    <div class="card-header">
+      <span class="card-title">Bilan clôturé — journée précédente</span>
+      <span style="font-size:11px;color:#6b7280;background:#f3f4f6;padding:2px 8px;border-radius:20px;">
+        {{ journee_hier.date|date:"d F" }} · J-1
+      </span>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);">
+      <div style="padding:10px 8px;text-align:center;border-right:0.5px solid #e5e7eb;">
+        <div style="font-size:10px;color:#6b7280;margin-bottom:3px;">Total pains</div>
+        <div style="font-size:15px;font-weight:600;">{{ bilan_hier.total_pains }}</div>
+      </div>
+      <div style="padding:10px 8px;text-align:center;border-right:0.5px solid #e5e7eb;">
+        <div style="font-size:10px;color:#6b7280;margin-bottom:3px;">Attendu</div>
+        <div style="font-size:13px;font-weight:600;">{{ bilan_hier.attendu }} F</div>
+      </div>
+      <div style="padding:10px 8px;text-align:center;border-right:0.5px solid #e5e7eb;">
+        <div style="font-size:10px;color:#6b7280;margin-bottom:3px;">Versé</div>
+        <div style="font-size:13px;font-weight:600;color:#1D9E75;">{{ bilan_hier.verse }} F</div>
+      </div>
+      <div style="padding:10px 8px;text-align:center;">
+        <div style="font-size:10px;color:#6b7280;margin-bottom:3px;">Manquant</div>
+        <div style="font-size:13px;font-weight:600;color:#C62828;">{{ bilan_hier.manquant }} F</div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+<!-- Accès rapide Clients -->
+<div style="margin-bottom:18px;">
+    <a href="{% url 'clients_liste' %}" style="text-decoration:none;display:block;">
+        <div class="card" style=" cursor:pointer; transition:.25s; border:1px solid rgba(238,169,34,.25); " onmouseover="this.style.transform='translateY(-3px)';this.style.boxShadow='0 10px 25px rgba(0,0,0,.08)'" onmouseout="this.style.transform='translateY(0)';this.style.boxShadow=''">
+            <div style="padding:22px; display:flex; align-items:center; justify-content:space-between; ">
+                <div style="display:flex;align-items:center;gap:16px;">
+                    <div style="width:56px; height:56px; border-radius:16px; background:#FFF6E5; display:flex; align-items:center; justify-content:center; ">
+                      <i class="ti ti-users-group" style="font-size:30px;color:#EEA922;"></i>
+                    </div>
+                    <div>
+                        <div style="font-size:17px; font-weight:600; color:#1a1a1a; margin-bottom:4px;">Module Clients</div>
+                        <div style="font-size:13px; color:#6b7280;">Gérer les clients, les sessions, les clôtures et l'historique. </div>
+                    </div>
+                </div> <i class="ti ti-arrow-right" style="font-size:26px;color:#9ca3af;"></i>
+            </div>
+        </div>
+    </a>
+</div>
+
+
+
+  <!-- Liste distributeurs -->
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+    <span style="font-size:11px;font-weight:600;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;">
+      Distributeurs — aujourd'hui
+    </span>
+    <a href="{% url 'gestion_distributeurs' %}" style="font-size:11px;padding:4px 12px;border-radius:8px;
+       border:0.5px solid #e5e7eb;text-decoration:none;color:#1a1a1a;">
+      <i class="ti ti-settings" style="font-size:12px;vertical-align:-1px;"></i> Gérer
+    </a>
+  </div>
+
+  <div id="distribList">
+        {% for distrib in distributeurs %}
+        <div class="card" style="margin-bottom:8px;"
+            data-name="{{ distrib.nom|lower }}">
+            <div style="padding:10px 12px;display:flex;align-items:center;gap:10px;">
+
+            {% if distrib.role == 'boutique' %}
+                <div class="avatar av-boutique">
+                <i class="ti ti-building-store" style="font-size:16px;"></i>
+                </div>
+            {% else %}
+                <div class="avatar av-distrib">
+                {{ distrib.nom|slice:":2"|upper }}
+                </div>
+            {% endif %}
+
+            <div style="flex:1;min-width:0;">
+                <div style="font-size:13px;font-weight:600;">{{ distrib.nom }}
+                  {% if distrib.presence_jour.statut == 'absent' %}
+                    <span class="badge badge-absent" style="margin-left:6px;">
+                      <i class="ti ti-user-off"></i> Absent aujourd'hui
+                    </span>
+                  {% elif distrib.presence_jour.statut == 'retard' %}
+                    <span class="badge badge-pending" style="margin-left:6px;">
+                      Retard{% if distrib.presence_jour.heure_arrivee %} · {{ distrib.presence_jour.heure_arrivee|time:"H\hi" }}{% endif %}
+                    </span>
+                  {% endif %}
+                </div>
+                <div style="font-size:11px;color:#6b7280;margin-top:1px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                  <span>{{ distrib.prix_unitaire }} F/pain</span>
+                  {% if distrib.commission > 0 %}
+                  <span style="background:#FEF3C7;color:#92400E;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600;">
+                    Commission: {{ distrib.commission }} F
+                  </span>
+                  {% endif %}
+                  {% if distrib.salaire_journalier > 0 %}
+                  <span style="background:#DCFCE7;color:#166534;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600;">
+                    Salaire: {{ distrib.salaire_journalier }} F
+                  </span>
+                  {% endif %}
+                </div>
+                <div style="font-size:11px;color:#6b7280;margin-top:3px;">
+                  Reliquat : {{ distrib.reliquat }} F
+                </div>
+            </div>
+
+            <div style="text-align:right;flex-shrink:0;">
+                {% with versement=None %}
+                {% for v in versements_jour %}
+                    {% if v.distributeur_id == distrib.id %}
+                    <div style="font-size:13px;font-weight:600;">{{ v.montant_attendu }} F</div>
+                    {% if v.est_cloture %}
+                        {% if v.nouveau_reliquat == 0 %}
+                        <span class="badge badge-ok">Versé ✓</span>
+                        {% else %}
+                        <span class="badge badge-reliquat">Reliquat {{ v.nouveau_reliquat }} F</span>
+                        {% endif %}
+                    {% else %}
+                        <span class="badge badge-pending">En attente</span>
+                    {% endif %}
+                    {% endif %}
+                {% endfor %}
+                {% endwith %}
+            </div>
+
+            </div>
+        </div>
+        {% empty %}
+        <div style="text-align:center;padding:32px;color:#9ca3af;font-size:13px;">
+            Aucun distributeur actif.<br>
+            <a href="{% url 'gestion_distributeurs' %}" style="color:#1C1B2E;">Ajouter un distributeur</a>
+        </div>
+        {% endfor %}
+    </div>
+
+</div>
+
+<!-- Bottom Nav -->
+<nav class="bottom-nav">
+  <a href="{% url 'dashboard_patron' %}" class="nav-item active">
+    <i class="ti ti-layout-dashboard"></i><span>Accueil</span>
+  </a>
+  <a href="{% url 'sessions' %}" class="nav-item">
+    <i class="ti ti-basket"></i><span>Sessions</span>
+  </a>
+  <a href="{% url 'cloture' %}" class="nav-item">
+    <i class="ti ti-checkup-list"></i><span>Clôture</span>
+  </a>
+  <a href="{% url 'fiche_paie_liste' %}" class="nav-item">
+    <i class="ti ti-wallet"></i><span>Paie</span>
+  </a>
+  <a href="{% url 'historique' %}" class="nav-item">
+    <i class="ti ti-history"></i><span>Historique</span>
+  </a>
+  
+</nav>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function filterDistrib(v) {
+  v = v.toLowerCase().trim();
+  document.querySelectorAll('#distribList .card').forEach(function(c) {
+    var name = c.dataset.name || '';
+    c.style.display = (!v || name.includes(v)) ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}

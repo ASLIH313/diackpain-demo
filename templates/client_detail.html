@@ -1,0 +1,295 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load custom_filters %}
+
+{% block title %}DiackPain — {{ client.nom }}{% endblock %}
+
+{% block content %}
+<div class="topbar">
+  <div class="topbar-left">
+    <a href="{% url 'clients_liste' %}"
+       style="color:#EEA922;font-size:18px;margin-right:10px;text-decoration:none;">
+      <i class="ti ti-arrow-left"></i>
+    </a> 
+    <div>
+      <div class="app-name">{{ client.nom }}</div>
+      <div class="app-sub">Client de {{ client.distributeur.nom }}</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <a href="{% url 'modifier_client' client.id %}"
+       style="color:#EEA922;font-size:20px;text-decoration:none;">
+      <i class="ti ti-settings"></i>
+    </a>
+  </div>
+</div>
+
+<!-- Sélecteur de période -->
+<div style="background:#1C1B2E;padding:0 14px 12px;display:flex;align-items:center;gap:8px;">
+  <div style="flex:1;text-align:center;font-size:13px;font-weight:600;color:#fff;">
+    Période : {{ periode.date_debut|date:"d/m" }} → {{ periode.date_fin|date:"d/m/Y" }}
+  </div>
+  {% if periode.est_echue %}
+  <a href="{% url 'cloture_client_detail' client.id %}"
+     style="flex-shrink:0;font-size:11px;padding:8px 10px;border-radius:8px;
+            background:#EEA922;color:#1C1B2E;text-decoration:none;font-weight:600;
+            white-space:nowrap;">
+    Clôturer
+  </a>
+  {% endif %}
+</div>
+
+{% if periode.est_echue %}
+<div style="background:#FAEEDA;padding:8px 14px;font-size:11px;color:#633806;
+            display:flex;align-items:center;gap:6px;">
+  <i class="ti ti-clock"></i>
+  Période échue — en attente de clôture.
+</div>
+{% endif %}
+
+<div class="page-body">
+
+  <!-- Profil client -->
+  <div class="card" style="margin-bottom:12px;">
+    <div style="padding:12px 14px;display:flex;align-items:center;gap:12px;">
+      <div class="avatar av-distrib" style="width:44px;height:44px;font-size:14px;">
+        {{ client.nom|slice:":2"|upper }}
+      </div>
+      <div style="flex:1;">
+        <div style="font-size:15px;font-weight:600;">{{ client.nom }}</div>
+        <div style="font-size:11px;color:#6b7280;margin-top:2px;">
+          {{ client.prix_unitaire }} F/pain · clôture journalière
+        </div>
+        <div style="font-size:11px;color:#6b7280;margin-top:2px;">
+          Reliquat actuel :
+          <strong style="color:{% if client.reliquat > 0 %}#C62828{% else %}#1D9E75{% endif %};">
+            {{ client.reliquat }} F
+          </strong>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Retraits de la période en cours -->
+  <div class="card" style="margin-bottom:12px;">
+    <div class="card-header">
+      <span class="card-title">Sorties de la période en cours</span>
+      <span style="font-size:11px;color:#6b7280;">
+        {{ periode.date_debut|date:"d/m" }} → {{ periode.date_fin|date:"d/m" }}
+      </span>
+    </div>
+
+    {% for r in retraits_periode %}
+    <div style="display:flex;align-items:center;gap:6px;
+                padding:7px 12px;border-bottom:0.5px solid #f3f4f6;flex-wrap:wrap;">
+      <div style="width:42px;font-size:11px;color:#6b7280;flex-shrink:0;">
+        {{ r.heure|time:"H\hi" }}
+      </div>
+      <div style="font-size:10px;padding:2px 6px;border-radius:10px;flex-shrink:0;
+        {% if r.session.type_session == 'souba' %}background:#E6F1FB;color:#0C447C;
+        {% else %}background:#EDE9FE;color:#3C3489;{% endif %}">
+        {{ r.session.type_session|capfirst }}
+      </div>
+      <div style="flex:1;font-size:13px;font-weight:500;">
+        {% if r.type_retrait == 'retour' %}−{% else %}+{% endif %}
+        {{ r.quantite }} pains
+      </div>
+      <span style="font-size:10px;padding:1px 5px;border-radius:8px;
+                   {% if r.saisi_par.role == 'patron' %}background:#FAEEDA;color:#633806;
+                   {% else %}background:#EDE9FE;color:#3C3489;{% endif %}">
+        {{ r.saisi_par.nom }}
+      </span>
+      {% if r.est_valide %}
+        <span class="badge badge-ok">Validé</span>
+      {% else %}
+        {% if request.user.peut_valider %}
+          <form method="post" action="{% url 'valider_retrait_client' r.id %}" style="display:inline;">
+            {% csrf_token %}
+            <button type="submit"
+                    style="font-size:10px;padding:2px 8px;border-radius:10px;
+                           background:#FAEEDA;color:#633806;border:none;cursor:pointer;">
+              Valider
+            </button>
+          </form>
+        {% else %}
+          <span class="badge badge-pending">En attente</span>
+        {% endif %}
+      {% endif %}
+      {% if request.user.peut_valider %}
+      <form method="post" action="{% url 'supprimer_retrait_client' r.id %}"
+            style="display:inline;"
+            onsubmit="return confirm('Supprimer ce retrait de {{ r.quantite }} pains ?');">
+        {% csrf_token %}
+        <button type="submit"
+                style="font-size:13px;padding:2px 6px;border-radius:8px;
+                       background:transparent;color:#C62828;border:none;cursor:pointer;">
+          <i class="ti ti-trash"></i>
+        </button>
+      </form>
+      {% endif %}
+    </div>
+    {% empty %}
+    <div style="padding:12px;text-align:center;font-size:12px;color:#9ca3af;">
+      Aucun retrait pour cette période
+    </div>
+    {% endfor %}
+
+
+    <!-- Cumuls Souba / Nguone -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1px;
+                background:#e5e7eb;border-top:0.5px solid #e5e7eb;">
+
+      <div style="background:#EEF5FC;padding:10px 14px;text-align:center;">
+        <div style="font-size:10px;color:#0C447C;font-weight:600;margin-bottom:4px;">
+          🌅 Karou Souba
+        </div>
+        <div style="font-size:22px;font-weight:700;
+                    color:{% if total_souba > 0 %}#1a1a1a{% else %}#9ca3af{% endif %};">
+          {{ total_souba }}
+        </div>
+        <div style="font-size:10px;color:#6b7280;margin-top:2px;">
+          pris {{ souba_pris }}
+          {% if souba_retours %}· −{{ souba_retours }} retours{% endif %}
+        </div>
+      </div>
+
+      <div style="background:#EDE9FE;padding:10px 14px;text-align:center;">
+        <div style="font-size:10px;color:#3C3489;font-weight:600;margin-bottom:4px;">
+          🌆 Karou Nguone
+        </div>
+        <div style="font-size:22px;font-weight:700;
+                    color:{% if total_nguone > 0 %}#1a1a1a{% else %}#9ca3af{% endif %};">
+          {{ total_nguone }}
+        </div>
+        <div style="font-size:10px;color:#6b7280;margin-top:2px;">
+          pris {{ nguone_pris }}
+          {% if nguone_retours %}· −{{ nguone_retours }} retours{% endif %}
+        </div>
+      </div>
+
+    </div>
+
+
+    
+    <!-- Formulaire ajout retrait -->
+    <form method="post" action="{% url 'ajouter_retrait_client' %}"
+          style="padding:10px 12px;background:#f9fafb;border-top:0.5px solid #e5e7eb;">
+      {% csrf_token %}
+      <input type="hidden" name="client_id" value="{{ client.id }}">
+      <input type="hidden" name="date_session" value="{{ today|date:'Y-m-d' }}">
+      <div style="display:flex;gap:8px;margin-bottom:6px;">
+        <input type="number" name="quantite" placeholder="Qté" min="1"
+               style="width:80px;background:#fff;border:0.5px solid #e5e7eb;
+                      border-radius:8px;padding:8px 10px;font-size:14px;text-align:right;"
+               oninput="previewCalc(this, {{ client.prix_unitaire }}, 'prev-detail')">
+        <select name="type_session"
+                style="flex:1;background:#fff;border:0.5px solid #e5e7eb;
+                       border-radius:8px;padding:8px 10px;font-size:12px;">
+          <option value="souba">🌅 Karou Souba</option>
+          <option value="nguone">🌆 Karou Nguone</option>
+        </select>
+        <select name="type_retrait"
+                style="flex:1;background:#fff;border:0.5px solid #e5e7eb;
+                       border-radius:8px;padding:8px 10px;font-size:12px;">
+          <option value="normal">Retrait</option>
+          <option value="retour">Retour</option>
+        </select>
+        <button type="submit"
+                style="padding:8px 14px;background:#1C1B2E;color:#EEA922;
+                       border:none;border-radius:8px;font-size:12px;
+                       font-weight:600;cursor:pointer;white-space:nowrap;">
+          + Ajouter
+        </button>
+      </div>
+      <div style="font-size:11px;color:#6b7280;text-align:right;" id="prev-detail"></div>
+    </form>
+  </div>
+
+
+
+  <!-- Historique des versements -->
+  <div class="card" style="margin-bottom:80px;">
+    <div class="card-header">
+      <span class="card-title">
+        <i class="ti ti-history" style="margin-right:6px;color:#EEA922;"></i>
+        Historique versements
+      </span>
+      <span style="font-size:11px;color:#9ca3af;">{{ historique|length }}</span>
+    </div>
+    {% for v in historique %}
+    <div style="padding:12px 14px;
+                {% if not forloop.last %}border-bottom:0.5px solid #f3f4f6;{% endif %}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;
+                  margin-bottom:6px;">
+        <div>
+          <div style="font-size:12px;font-weight:600;color:#1a1a1a;">
+            {{ v.journee.date|date:"d/m/Y" }}
+          </div>
+          <div style="font-size:11px;color:#9ca3af;margin-top:2px;">
+            {{ v.pains_vendus }} pains vendus
+          </div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:14px;font-weight:700;color:#1D9E75;">
+            {{ v.montant_verse }} F
+          </div>
+          {% if v.nouveau_reliquat > 0 %}
+          <div style="font-size:11px;color:#C62828;font-weight:600;">
+            Reliquat +{{ v.nouveau_reliquat }} F
+          </div>
+          {% elif v.nouveau_reliquat < 0 %}
+          <div style="font-size:11px;color:#1D9E75;">Avance {{ v.nouveau_reliquat }} F</div>
+          {% else %}
+          <span class="badge badge-ok">Soldé ✓</span>
+          {% endif %}
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <div style="flex:1;text-align:center;background:#f9fafb;border-radius:6px;padding:5px 2px;">
+          <div style="font-size:10px;color:#9ca3af;">Pris</div>
+          <div style="font-size:12px;font-weight:600;">{{ v.pains_souba|add:v.pains_nguone_veille }}</div>
+        </div>
+        <div style="flex:1;text-align:center;background:#f9fafb;border-radius:6px;padding:5px 2px;">
+          <div style="font-size:10px;color:#9ca3af;">Retournés</div>
+          <div style="font-size:12px;font-weight:600;">{{ v.pains_retournes }}</div>
+        </div>
+        <div style="flex:1;text-align:center;background:#f9fafb;border-radius:6px;padding:5px 2px;">
+          <div style="font-size:10px;color:#9ca3af;">Attendu</div>
+          <div style="font-size:12px;font-weight:600;">{{ v.montant_attendu }} F</div>
+        </div>
+        <div style="flex:1;text-align:center;background:#f9fafb;border-radius:6px;padding:5px 2px;">
+          <div style="font-size:10px;color:#9ca3af;">Reliq. préc.</div>
+          <div style="font-size:12px;font-weight:600;">{{ v.reliquat_precedent }} F</div>
+        </div>
+      </div>
+    </div>
+    {% empty %}
+    <div style="text-align:center;padding:30px;color:#9ca3af;font-size:12px;">
+      Aucun versement enregistré.
+    </div>
+    {% endfor %}
+  </div>
+
+</div>
+
+
+<!-- Nav clients -->
+<nav class="bottom-nav">
+  <a href="{% url 'clients_liste' %}" class="nav-item active"><i class="ti ti-users-group"></i><span>Accueil</span></a>
+  <a href="{% url 'saisie_client' %}" class="nav-item"><i class="ti ti-basket"></i><span>Sessions</span></a>
+  <a href="{% url 'cloture_clients' %}" class="nav-item"><i class="ti ti-checkup-list"></i><span>Clôture</span></a>
+  <a href="{% url 'historique_clients' %}" class="nav-item"><i class="ti ti-history"></i><span>Historique</span></a>
+</nav>
+
+{% block extra_js %}
+<script>
+function previewCalc(input, prix, prevId) {
+  var q  = parseInt(input.value) || 0;
+  var el = document.getElementById(prevId);
+  el.textContent = q > 0
+    ? q + ' × ' + prix + ' F = ' + (q * prix).toLocaleString('fr-FR') + ' F'
+    : '';
+}
+</script>
+{% endblock %}
+{% endblock %}

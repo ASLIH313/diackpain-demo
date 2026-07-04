@@ -1,0 +1,324 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}DiackPain — {{ distrib.nom }}{% endblock %}
+
+{% block content %}
+<div class="topbar">
+  <div class="topbar-left">
+    <a href="{% url 'dashboard_patron' %}"
+       style="color:#EEA922;font-size:18px;margin-right:10px;text-decoration:none;">
+      <i class="ti ti-arrow-left"></i>
+    </a>
+    <div>
+      <div class="app-name">{{ distrib.nom }}</div>
+      <div class="app-sub">Fiche distributeur</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="role-pill">
+      <i class="ti ti-shield-check"></i> {{ request.user.nom }}
+    </div>
+  </div>
+</div>
+
+<div class="page-body">
+
+  <!-- Profil -->
+  <div class="card" style="margin-bottom:14px;">
+    <div style="padding:16px 14px;display:flex;align-items:center;gap:14px;">
+      {% if distrib.role == 'boutique' %}
+        <div class="avatar av-boutique" style="width:52px;height:52px;font-size:18px;">
+          <i class="ti ti-building-store" style="font-size:22px;"></i>
+        </div>
+      {% else %}
+        <div class="avatar av-distrib" style="width:52px;height:52px;font-size:16px;">
+          {{ distrib.nom|slice:":2"|upper }}
+        </div>
+      {% endif %}
+      <div style="flex:1;">
+        <div style="font-size:17px;font-weight:600;">{{ distrib.nom }}</div>
+        <div style="font-size:12px;color:#6b7280;margin-top:2px;">
+          {{ distrib.get_role_display }} · {{ distrib.telephone }}
+        </div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:11px;color:#6b7280;">Reliquat</div>
+        <div style="font-size:16px;font-weight:600;
+                    color:{% if distrib.reliquat > 0 %}#C62828{% else %}#1D9E75{% endif %};">
+          {{ distrib.reliquat }} F
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Statut de présence -->
+  <div class="card" style="margin-bottom:14px;">
+    <div class="card-header">
+      <span class="card-title">Statut aujourd'hui</span>
+      <span style="font-size:11px;color:#6b7280;">{{ today|date:"d F Y" }}</span>
+    </div>
+    <div style="padding:14px;">
+
+      <!-- Statut actuel -->
+      <div style="margin-bottom:12px;">
+        {% if presence.statut == 'actif' %}
+          <span class="badge badge-ok" style="font-size:12px;padding:5px 14px;">
+            <i class="ti ti-check"></i> Présent
+          </span>
+        {% elif presence.statut == 'absent' %}
+          <span class="badge badge-absent" style="font-size:12px;padding:5px 14px;">
+            <i class="ti ti-user-off"></i> Absent
+          </span>
+        {% elif presence.statut == 'retard' %}
+          <span class="badge badge-pending" style="font-size:12px;padding:5px 14px;">
+            <i class="ti ti-clock"></i> En retard
+            {% if presence.heure_arrivee %} · arrivée {{ presence.heure_arrivee|time:"H\hi" }}{% endif %}
+          </span>
+        {% endif %}
+      </div>
+
+      <!-- Formulaire changement statut-->
+      <form method="post" action="{% url 'fiche_distributeur_update' distrib.id %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="update_statut">
+
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px;">
+          <button type="submit" name="statut" value="actif"
+                  style="padding:10px;border-radius:8px;border:0.5px solid #8bf3cf;
+                         background:{% if presence.statut == 'actif' %}#E1F5EE{% else %}#fff{% endif %};
+                         color:{% if presence.statut == 'actif' %}#085041{% else %}#6b7280{% endif %};
+                         font-size:12px;font-weight:600;cursor:pointer;">
+            <i class="ti ti-check"></i><br>Présent
+          </button>
+          <button type="submit" name="statut" value="absent"
+                  style="padding:10px;border-radius:8px;border:0.5px solid #8bf3cf;
+                         background:{% if presence.statut == 'absent' %}#f3f4f6{% else %}#fff{% endif %};
+                         color:{% if presence.statut == 'absent' %}#374151{% else %}#6b7280{% endif %};
+                         font-size:12px;font-weight:600;cursor:pointer;">
+            <i class="ti ti-user-off"></i><br>Absent
+          </button>
+          <button type="button" onclick="toggleRetardForm()"
+                  style="padding:10px;border-radius:8px;border:0.5px solid #8bf3cf;
+                         background:{% if presence.statut == 'retard' %}#FAEEDA{% else %}#fff{% endif %};
+                         color:{% if presence.statut == 'retard' %}#633806{% else %}#6b7280{% endif %};
+                         font-size:12px;font-weight:600;cursor:pointer;">
+            <i class="ti ti-clock"></i><br>En retard
+          </button>
+        </div>
+
+        <!-- Champ heure (caché par défaut)  -->
+        <div id="retardForm" style="display:{% if presence.statut == 'retard' %}block{% else %}none{% endif %};
+                    background:#FAEEDA;border-radius:8px;padding:10px;margin-bottom:8px;">
+          <div style="font-size:11px;color:#633806;margin-bottom:6px;">
+            Heure d'arrivée prévue
+          </div>
+          <div style="display:flex;gap:8px;">
+            <input type="time" name="heure_arrivee"
+                   value="{{ presence.heure_arrivee|time:'H:i' }}"
+                   style="flex:1;background:#fff;border:0.5px solid #f0d090;
+                          border-radius:6px;padding:8px 10px;font-size:13px;">
+            <button type="submit" name="statut" value="retard"
+                    style="padding:8px 16px;background:#633806;color:#fff;
+                           border:none;border-radius:6px;font-size:12px;
+                           font-weight:600;cursor:pointer;">
+              Confirmer
+            </button>
+          </div>
+        </div>
+      </form> 
+    </div>
+  </div>
+
+  <!-- Présence du mois -->
+  <div class="card" style="margin-bottom:14px;">
+    <div class="card-header">
+      <span class="card-title">Présence ce mois-ci</span>
+      <div style="display:flex;align-items:center;gap:4px;">
+        <a href="?mois={{ mois_prev|date:'Y-m' }}"
+           style="width:26px;height:26px;display:flex;align-items:center;justify-content:center;
+                  border-radius:6px;border:0.5px solid var(--border);color:#1C1B2E;
+                  text-decoration:none;font-size:13px;">
+          <i class="ti ti-chevron-left"></i>
+        </a>
+        <span style="font-size:11px;color:#6b7280;min-width:74px;text-align:center;">
+          {{ mois_courant|date:"F Y" }}
+        </span>
+        {% if not mois_est_courant %}
+        <a href="?mois={{ mois_next|date:'Y-m' }}"
+           style="width:26px;height:26px;display:flex;align-items:center;justify-content:center;
+                  border-radius:6px;border:0.5px solid var(--border);color:#1C1B2E;
+                  text-decoration:none;font-size:13px;">
+          <i class="ti ti-chevron-right"></i>
+        </a>
+        {% else %}
+        <span style="width:26px;height:26px;display:flex;align-items:center;justify-content:center;
+                     color:#d1d5db;font-size:13px;">
+          <i class="ti ti-chevron-right"></i>
+        </span>
+        {% endif %}
+      </div>
+    </div>
+    <div style="padding:14px;">
+      {% if stats_presence.jours_ouverts == 0 %}
+        <div style="font-size:12px;color:#9ca3af;text-align:center;padding:6px 0;">
+          Aucune journée enregistrée ce mois-ci.
+        </div>
+      {% else %}
+        <div style="display:flex;align-items:baseline;gap:6px;margin-bottom:10px;">
+          <span style="font-size:24px;font-weight:700;color:#1a1a1a;">
+            {{ stats_presence.jours_presents }}
+          </span>
+          <span style="font-size:13px;color:#6b7280;">
+            / {{ stats_presence.jours_ouverts }} jours ouverts
+            ({{ stats_presence.taux_presence }}%)
+          </span>
+        </div>
+        <div style="display:flex;gap:8px;">
+          {% if stats_presence.jours_retard %}
+          <span class="badge badge-pending" style="font-size:11px;">
+            <i class="ti ti-clock"></i> {{ stats_presence.jours_retard }} en retard
+          </span>
+          {% endif %}
+          {% if stats_presence.jours_absent %}
+          <span class="badge badge-absent" style="font-size:11px;">
+            <i class="ti ti-user-off"></i> {{ stats_presence.jours_absent }} absent{{ stats_presence.jours_absent|pluralize }}
+          </span>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Prix et commission -->
+  {% if distrib.role != 'boutique' %}
+  <div class="card" style="margin-bottom:14px;">
+    <div class="card-header">
+      <span class="card-title">Prix & Commission</span>
+    </div>
+    <form method="post" action="{% url 'fiche_distributeur_update' distrib.id %}" style="padding:14px;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="update_prix">
+
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:12px;">
+        <div>
+          <div style="font-size:11px;color:#6b7280;margin-bottom:5px;">
+            Prix unitaire (F/pain)
+          </div>
+          <input type="number" name="prix_unitaire" value="{{ distrib.prix_unitaire }}"
+                 min="0" style="width:100%;background:#f9fafb;border:0.5px solid #e5e7eb;
+                 border-radius:8px;padding:10px 12px;font-size:15px;font-weight:600;
+                 text-align:right;">
+        </div>
+        <div>
+          <div style="font-size:11px;color:#6b7280;margin-bottom:5px;">
+            Commission fixe/jour (F)
+          </div>
+          <input type="number" name="commission" value="{{ distrib.commission }}"
+                 min="0" style="width:100%;background:#f9fafb;border:0.5px solid #e5e7eb;
+                 border-radius:8px;padding:10px 12px;font-size:15px;font-weight:600;
+                 text-align:right;">
+        </div>
+        <div>
+          <div style="font-size:11px;color:#6b7280;margin-bottom:5px;">
+            Salaire journalier (F/jour)
+          </div>
+          <input type="number" name="salaire_journalier" value="{{ distrib.salaire_journalier }}"
+                 min="0" style="width:100%;background:#f9fafb;border:0.5px solid #e5e7eb;
+                 border-radius:8px;padding:10px 12px;font-size:15px;font-weight:600;
+                 text-align:right;">
+        </div>
+      </div>
+
+      <button type="submit" class="btn-primary" style="width:100%;">
+        Enregistrer le prix
+      </button>
+    </form>
+  </div>
+  {% endif %}
+
+  <!-- Versement du jour (résumé) -->
+  {% if versement_jour %}
+  <div class="card" style="margin-bottom:14px;">
+    <div class="card-header">
+      <span class="card-title">Versement aujourd'hui</span>
+      {% if versement_jour.est_cloture %}
+        <span class="badge badge-ok">Clôturé</span>
+      {% else %}
+        <span class="badge badge-pending">En attente</span>
+      {% endif %}
+    </div>
+    <div style="padding:12px 14px;display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <div style="font-size:11px;color:#6b7280;">Montant attendu</div>
+        <div style="font-size:16px;font-weight:600;">{{ versement_jour.montant_attendu }} F</div>
+      </div>
+      <a href="{% url 'cloture_detail' distrib.id %}" class="btn-secondary">
+        Voir la clôture →
+      </a>
+    </div>
+  </div>
+  {% else %}
+  <div class="card" style="margin-bottom:14px;">
+    <div style="padding:16px;text-align:center;">
+      <a href="{% url 'cloture_detail' distrib.id %}" class="btn-secondary">
+        Aller à la clôture du jour →
+      </a>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Informations -->
+  <div class="card" style="margin-bottom:14px;">
+    <div class="card-header">
+      <span class="card-title">Informations</span>
+    </div>
+    <form method="post" action="{% url 'fiche_distributeur_update' distrib.id %}" style="padding:14px;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="update_infos">
+
+      <div style="margin-bottom:10px;">
+        <div style="font-size:11px;color:#6b7280;margin-bottom:5px;">Nom</div>
+        <input type="text" name="nom" value="{{ distrib.nom }}"
+               style="width:100%;background:#f9fafb;border:0.5px solid #e5e7eb;
+               border-radius:8px;padding:10px 12px;font-size:14px;">
+      </div>
+      <div style="margin-bottom:12px;">
+        <div style="font-size:11px;color:#6b7280;margin-bottom:5px;">Téléphone</div>
+        <input type="tel" name="telephone" value="{{ distrib.telephone }}"
+               style="width:100%;background:#f9fafb;border:0.5px solid #e5e7eb;
+               border-radius:8px;padding:10px 12px;font-size:14px;">
+      </div>
+      <button type="submit" class="btn-secondary" style="width:100%;">
+        Mettre à jour les informations
+      </button>
+    </form>
+  </div>
+
+  <a href="{% url 'historique' %}?distributeur={{ distrib.id }}"
+     style="display:block;text-align:center;padding:12px;color:#1C1B2E;
+            text-decoration:none;font-size:13px;border:0.5px solid #e5e7eb;
+            border-radius:8px;background:#fff;">
+    <i class="ti ti-history"></i> Voir l'historique de {{ distrib.nom }}
+  </a>
+
+</div>
+
+<nav class="bottom-nav">
+  <a href="{% url 'dashboard_patron' %}" class="nav-item active"><i class="ti ti-layout-dashboard"></i><span>Accueil</span></a>
+  <a href="{% url 'sessions' %}" class="nav-item"><i class="ti ti-basket"></i><span>Sessions</span></a>
+  <a href="{% url 'cloture' %}" class="nav-item"><i class="ti ti-checkup-list"></i><span>Clôture</span></a>
+  <a href="{% url 'fiche_paie_liste' %}" class="nav-item"><i class="ti ti-wallet"></i><span>Paie</span></a>
+  <!-- <a href="{% url 'boutique' %}" class="nav-item nav-boutique"><i class="ti ti-building-store"></i><span>Boutique</span></a> -->
+  <a href="{% url 'historique' %}" class="nav-item"><i class="ti ti-history"></i><span>Historique</span></a>
+</nav>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function toggleRetardForm() {
+  var el = document.getElementById('retardForm');
+  el.style.display = (el.style.display === 'none') ? 'block' : 'none';
+}
+</script>
+{% endblock %}

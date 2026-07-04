@@ -1,0 +1,144 @@
+{% extends 'base.html' %}
+
+{% block title %}DiackPain — Nouveau client{% endblock %}
+
+{% block content %}
+<div class="topbar"> 
+  <div class="topbar-left">
+    <a href="{% url 'clients_liste' %}"
+       style="color:#EEA922;font-size:18px;margin-right:10px;text-decoration:none;">
+      <i class="ti ti-arrow-left"></i>
+    </a>
+    <div>
+      <div class="app-name">Nouveau client</div>
+      <div class="app-sub">Ajouter un client à un distributeur</div>
+    </div>
+  </div>
+</div>
+
+<div class="page-body">
+
+  {% if messages %}
+  {% for msg in messages %}
+  <div style="background:{% if msg.tags == 'error' %}#FEF2F2{% else %}#ECFDF5{% endif %};
+              border:1px solid {% if msg.tags == 'error' %}#FCA5A5{% else %}#6EE7B7{% endif %};
+              border-radius:10px;padding:12px 14px;margin-bottom:12px;
+              font-size:13px;color:{% if msg.tags == 'error' %}#C62828{% else %}#065F46{% endif %};">
+    <i class="ti ti-{% if msg.tags == 'error' %}alert-circle{% else %}circle-check{% endif %}"
+       style="margin-right:6px;"></i>{{ msg }}
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  <form method="post">
+    {% csrf_token %}
+
+    <!-- Nom du client -->
+    <div class="card" style="margin-bottom:12px;">
+      <div class="card-header">
+        <span class="card-title">
+          <i class="ti ti-user" style="margin-right:6px;color:#EEA922;"></i>
+          Identité
+        </span>
+      </div>
+      <div style="padding:0 14px 14px;">
+        <label style="font-size:12px;font-weight:600;color:#374151;
+                      display:block;margin-bottom:6px;">
+          Nom du client
+        </label>
+        <input type="text" name="nom" placeholder="Ex : Mère Kéïne"
+               required autofocus
+               style="width:100%;background:#f9fafb;border:1px solid #e5e7eb;
+                      border-radius:10px;padding:11px 14px;font-size:15px;
+                      color:#1a1a1a;box-sizing:border-box;">
+      </div>
+    </div>
+
+    <!-- Distributeur -->
+    <div class="card" style="margin-bottom:12px;">
+      <div class="card-header">
+        <span class="card-title">
+          <i class="ti ti-user-check" style="margin-right:6px;color:#EEA922;"></i>
+          Distributeur
+        </span>
+      </div>
+      <div style="padding:0 14px 14px;">
+        <label style="font-size:12px;font-weight:600;color:#374151;
+                      display:block;margin-bottom:6px;">
+          Rattacher à
+        </label>
+        <select name="distributeur_id" id="select-distrib" required
+                style="width:100%;background:#f9fafb;border:1px solid #e5e7eb;
+                       border-radius:10px;padding:11px 14px;font-size:15px;
+                       color:#1a1a1a;box-sizing:border-box;appearance:none;">
+          <option value="">-- Choisir un distributeur --</option>
+          {% for d in distributeurs %}
+          <option value="{{ d.id }}"
+                  data-prix="{{ d.prix_unitaire }}">
+            {{ d.nom }} ({{ d.prix_unitaire }} F/pain)
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <!-- Prix et fréquence -->
+    <div class="card" style="margin-bottom:12px;">
+      <div class="card-header">
+        <span class="card-title">
+          <i class="ti ti-settings" style="margin-right:6px;color:#EEA922;"></i>
+          Paramètres
+        </span>
+      </div>
+      <div style="padding:0 14px 14px;">
+
+        <label style="font-size:12px;font-weight:600;color:#374151;
+                      display:block;margin-bottom:6px;">
+          Prix unitaire (F/pain)
+          <span style="color:#9ca3af;font-weight:400;font-size:11px;">
+            — laisser vide pour hériter du distributeur
+          </span>
+        </label>
+        <input type="number" name="prix_unitaire" id="input-prix"
+               min="0" placeholder="Ex : 130"
+               style="width:100%;background:#f9fafb;border:1px solid #e5e7eb;
+                      border-radius:10px;padding:11px 14px;font-size:15px;
+                      color:#1a1a1a;box-sizing:border-box;">
+      </div>
+    </div>
+
+    <button type="submit"
+            style="width:100%;background:#1D9E75;color:#fff;border:none;
+                   border-radius:12px;padding:14px;font-size:15px;
+                   font-weight:700;cursor:pointer;margin-bottom:80px;">
+      <i class="ti ti-check" style="margin-right:6px;"></i>
+      Créer le client
+    </button>
+  </form>
+
+</div>
+
+
+<!-- Nav clients -->
+<nav class="bottom-nav">
+  <a href="{% url 'clients_liste' %}" class="nav-item active"><i class="ti ti-users-group"></i><span>Accueil</span></a>
+  <a href="{% url 'saisie_client' %}" class="nav-item"><i class="ti ti-basket"></i><span>Sessions</span></a>
+  <a href="{% url 'cloture_clients' %}" class="nav-item"><i class="ti ti-checkup-list"></i><span>Clôture</span></a>
+  <a href="{% url 'historique_clients' %}" class="nav-item"><i class="ti ti-history"></i><span>Historique</span></a>
+</nav>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Quand on choisit un distributeur, pré-remplir le prix avec le sien
+document.getElementById('select-distrib').addEventListener('change', function () {
+  var opt = this.options[this.selectedIndex];
+  var prix = opt.getAttribute('data-prix');
+  var input = document.getElementById('input-prix');
+  if (prix && !input.value) {
+    input.placeholder = prix + ' F (hérité)';
+  }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,260 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}DiackPain — Gestion des clients{% endblock %}
+
+{% block content %}
+<div class="topbar">
+  <div class="topbar-left">
+    <a href="{% url 'clients_liste' %}"
+       style="color:#EEA922;font-size:18px;margin-right:10px;text-decoration:none;">
+      <i class="ti ti-arrow-left"></i>
+    </a>
+    <div>
+      <div class="app-name">Gestion des clients</div>
+      <div class="app-sub">Annuaire & administration</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="role-pill">
+      <i class="ti ti-shield-check"></i> {{ request.user.nom }}
+    </div>
+  </div>
+</div>
+
+<!-- Recherche -->
+<div class="search-zone">
+  <form method="get" action="{% url 'gestion_clients' %}">
+    <div class="search-wrap">
+      <i class="ti ti-search search-icon"></i>
+      <input type="text" name="q" value="{{ search }}"
+             placeholder="Rechercher un client ou distributeur..."
+             style="padding-right:60px;">
+      {% if search %}
+      <a href="{% url 'gestion_clients' %}" style="position:absolute;right:12px;top:50%;
+         transform:translateY(-50%);color:rgba(255,255,255,0.5);font-size:12px;text-decoration:none;">
+        Effacer
+      </a>
+      {% endif %}
+    </div>
+    {% if filtre != 'tous' %}
+    <input type="hidden" name="filtre" value="{{ filtre }}">
+    {% endif %}
+
+    <!-- Filtres avancés : distributeur / tri / période -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+      <select name="distributeur" onchange="this.form.submit()"
+              style="background:rgba(255,255,255,0.08);border:0.5px solid rgba(255,255,255,0.15);
+                     border-radius:8px;padding:8px 10px;font-size:12px;color:#fff;">
+        <option value="">Tous distributeurs</option>
+        {% for d in distributeurs %}
+        <option value="{{ d.id }}" {% if distrib_id == d.id|stringformat:"s" %}selected{% endif %}>
+          {{ d.nom }}
+        </option>
+        {% endfor %}
+      </select>
+      <select name="tri" onchange="this.form.submit()"
+              style="background:rgba(255,255,255,0.08);border:0.5px solid rgba(255,255,255,0.15);
+                     border-radius:8px;padding:8px 10px;font-size:12px;color:#fff;">
+        <option value="nom" {% if tri == 'nom' %}selected{% endif %}>Trier : Nom</option>
+        <option value="distributeur" {% if tri == 'distributeur' %}selected{% endif %}>Trier : Distributeur</option>
+        <option value="reliquat" {% if tri == 'reliquat' %}selected{% endif %}>Trier : Reliquat</option>
+        <option value="recent" {% if tri == 'recent' %}selected{% endif %}>Trier : Plus récent</option>
+        <option value="ancien" {% if tri == 'ancien' %}selected{% endif %}>Trier : Plus ancien</option>
+      </select>
+      <input type="date" name="date_debut" value="{{ date_debut }}" onchange="this.form.submit()"
+             placeholder="Créé après le"
+             style="background:rgba(255,255,255,0.08);border:0.5px solid rgba(255,255,255,0.15);
+                    border-radius:8px;padding:8px 10px;font-size:12px;color:#fff;">
+      <input type="date" name="date_fin" value="{{ date_fin }}" onchange="this.form.submit()"
+             placeholder="Créé avant le"
+             style="background:rgba(255,255,255,0.08);border:0.5px solid rgba(255,255,255,0.15);
+                    border-radius:8px;padding:8px 10px;font-size:12px;color:#fff;">
+    </div>
+  </form>
+</div>
+
+<div class="page-body">
+
+  <!-- Stats -->
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;">
+    <div class="card" style="text-align:center;padding:10px 8px;margin-bottom:0;">
+      <div style="font-size:10px;color:#6b7280;margin-bottom:3px;">Total</div>
+      <div style="font-size:18px;font-weight:600;">{{ total }}</div>
+    </div>
+    <div class="card" style="text-align:center;padding:10px 8px;margin-bottom:0;">
+      <div style="font-size:10px;color:#6b7280;margin-bottom:3px;">Actifs</div>
+      <div style="font-size:18px;font-weight:600;color:#1D9E75;">{{ nb_actifs }}</div>
+    </div>
+    <div class="card" style="text-align:center;padding:10px 8px;margin-bottom:0;">
+      <div style="font-size:10px;color:#6b7280;margin-bottom:3px;">Reliquats</div>
+      <div style="font-size:14px;font-weight:600;color:#C62828;">{{ total_reliquats }} F</div>
+    </div>
+  </div>
+
+  <!-- Filtres -->
+  <div class="filters" style="margin-bottom:12px;">
+    <a href="?filtre=tous{% if search %}&q={{ search }}{% endif %}{% if distrib_id %}&distributeur={{ distrib_id }}{% endif %}&tri={{ tri }}"
+       class="filter-chip {% if filtre == 'tous' %}active{% endif %}">
+      Tous ({{ total }})
+    </a>
+    <a href="?filtre=actif{% if search %}&q={{ search }}{% endif %}{% if distrib_id %}&distributeur={{ distrib_id }}{% endif %}&tri={{ tri }}"
+       class="filter-chip {% if filtre == 'actif' %}active{% endif %}">
+      Actifs ({{ nb_actifs }})
+    </a>
+    <a href="?filtre=inactif{% if search %}&q={{ search }}{% endif %}{% if distrib_id %}&distributeur={{ distrib_id }}{% endif %}&tri={{ tri }}"
+       class="filter-chip {% if filtre == 'inactif' %}active{% endif %}">
+      Désactivés ({{ nb_inactifs }})
+    </a>
+    <a href="?filtre=reliquat{% if search %}&q={{ search }}{% endif %}{% if distrib_id %}&distributeur={{ distrib_id }}{% endif %}&tri={{ tri }}"
+       class="filter-chip {% if filtre == 'reliquat' %}active{% endif %}">
+      Avec reliquat
+    </a>
+  </div>
+
+  <!-- Bouton ajouter -->
+  <button onclick="document.getElementById('modalAjout').style.display='flex'"
+          class="btn-primary"
+          style="width:100%;margin-bottom:14px;display:flex;align-items:center;justify-content:center;gap:6px;">
+    <i class="ti ti-plus"></i> Ajouter un client
+  </button>
+
+  <!-- Liste -->
+  {% for client in clients %}
+  <div class="card" style="margin-bottom:8px;{% if not client.is_active %}opacity:0.6;{% endif %}">
+    <div style="padding:12px 14px;display:flex;align-items:center;gap:12px;">
+      <div class="avatar av-distrib" style="flex-shrink:0;">
+        {{ client.nom|slice:":2"|upper }}
+      </div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:14px;font-weight:600;color:#1a1a1a;">
+          {{ client.nom }}
+          {% if not client.is_active %}
+            <span class="badge badge-absent" style="margin-left:6px;">Désactivé</span>
+          {% else %}
+            <span class="badge badge-ok" style="margin-left:6px;">Actif</span>
+          {% endif %}
+        </div>
+        <div style="font-size:11px;color:#6b7280;margin-top:2px;">
+          <!-- Badge distributeur -->
+          <span style="background:#EDE9FE;color:#3C3489;padding:2px 7px;border-radius:10px;
+                       font-size:10px;font-weight:600;margin-right:4px;">
+            {{ client.distributeur.nom }}
+          </span>
+          {{ client.prix_unitaire }} F/pain
+          {% if client.reliquat > 0 %}
+            · <span style="color:#C62828;">Reliquat : {{ client.reliquat }} F</span>
+          {% elif client.reliquat < 0 %}
+            · <span style="color:#1D9E75;">Avance : {{ client.reliquat }} F</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="uc-actions" style="display:flex;border-top:0.5px solid var(--border);">
+      <a href="{% url 'modifier_client' client.id %}"
+         style="flex:1;text-align:center;padding:9px;font-size:12px;
+                color:#1C1B2E;text-decoration:none;border-right:0.5px solid var(--border);">
+        <i class="ti ti-settings" style="font-size:13px;"></i> Gérer
+      </a>
+      <a href="{% url 'historique_clients' %}?q={{ client.nom }}"
+         style="flex:1;text-align:center;padding:9px;font-size:12px;
+                color:#1C1B2E;text-decoration:none;border-right:0.5px solid var(--border);">
+        <i class="ti ti-history" style="font-size:13px;"></i> Historique
+      </a>
+      <form method="post" action="{% url 'toggle_actif_client' client.id %}"
+            style="flex:1;"
+            onsubmit="return confirm('{% if client.is_active %}Désactiver{% else %}Réactiver{% endif %} {{ client.nom }} ?');">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{% url 'gestion_clients' %}?filtre={{ filtre }}{% if search %}&q={{ search }}{% endif %}{% if distrib_id %}&distributeur={{ distrib_id }}{% endif %}&tri={{ tri }}">
+        <button type="submit"
+                style="width:100%;padding:9px;font-size:12px;border:none;background:transparent;
+                       cursor:pointer;color:{% if client.is_active %}#C62828{% else %}#1D9E75{% endif %};">
+          {% if client.is_active %}
+            <i class="ti ti-user-off" style="font-size:13px;"></i> Désactiver
+          {% else %}
+            <i class="ti ti-user-check" style="font-size:13px;"></i> Réactiver
+          {% endif %}
+        </button>
+      </form>
+    </div>
+  </div>
+  {% empty %}
+  <div style="text-align:center;padding:40px;color:#9ca3af;font-size:13px;">
+    {% if search %}
+      Aucun client ne correspond à "{{ search }}".
+    {% else %}
+      Aucun client enregistré.
+    {% endif %}
+  </div>
+  {% endfor %}
+
+  {% if page_obj.has_other_pages %}
+  <div style="display:flex;justify-content:center;align-items:center;gap:10px;padding:16px 0 4px;">
+    {% if page_obj.has_previous %}
+    <a href="?filtre={{ filtre }}&q={{ search }}&distributeur={{ distrib_id }}&tri={{ tri }}&date_debut={{ date_debut }}&date_fin={{ date_fin }}&page={{ page_obj.previous_page_number }}"
+       class="btn-secondary" style="padding:8px 14px;font-size:12px;text-decoration:none;">
+      <i class="ti ti-chevron-left"></i> Précédent
+    </a>
+    {% endif %}
+    <span style="font-size:12px;color:var(--text-secondary);">
+      Page {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}
+    </span>
+    {% if page_obj.has_next %}
+    <a href="?filtre={{ filtre }}&q={{ search }}&distributeur={{ distrib_id }}&tri={{ tri }}&date_debut={{ date_debut }}&date_fin={{ date_fin }}&page={{ page_obj.next_page_number }}"
+       class="btn-secondary" style="padding:8px 14px;font-size:12px;text-decoration:none;">
+      Suivant <i class="ti ti-chevron-right"></i>
+    </a>
+    {% endif %}
+  </div>
+  {% endif %}
+
+</div>
+
+<!-- Modal ajout client -->
+<div id="modalAjout" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);
+     align-items:flex-end;justify-content:center;z-index:200;">
+  <div style="background:#fff;border-radius:12px 12px 0 0;padding:20px 16px;
+              width:100%;max-width:480px;max-height:85vh;overflow-y:auto;">
+    <div style="font-size:15px;font-weight:600;margin-bottom:4px;">Nouveau client</div>
+    <div style="font-size:12px;color:#6b7280;margin-bottom:16px;">
+      Associé à un distributeur
+    </div>
+    <form method="post" action="{% url 'nouveau_client' %}">
+      {% csrf_token %}
+      <div style="margin-bottom:12px;">
+        <div style="font-size:11px;color:#6b7280;margin-bottom:5px;">Nom du client</div>
+        <input type="text" name="nom" required placeholder="Ex: Fatou Diallo"
+               style="width:100%;background:#f9fafb;border:0.5px solid #e5e7eb;
+                      border-radius:8px;padding:10px 12px;font-size:14px;box-sizing:border-box;">
+      </div>
+      <div style="margin-bottom:12px;">
+        <div style="font-size:11px;color:#6b7280;margin-bottom:5px;">Distributeur</div>
+        <select name="distributeur_id" required
+                style="width:100%;background:#f9fafb;border:0.5px solid #e5e7eb;
+                       border-radius:8px;padding:10px 12px;font-size:14px;box-sizing:border-box;">
+          <option value="">-- Choisir --</option>
+          {% for d in distributeurs %}
+          <option value="{{ d.id }}">{{ d.nom }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div style="margin-bottom:16px;">
+        <div style="font-size:11px;color:#6b7280;margin-bottom:5px;">Prix/pain (F) — vide = hérité du distributeur</div>
+        <input type="number" name="prix_unitaire" min="0" placeholder="Laisser vide pour hériter"
+               style="width:100%;background:#f9fafb;border:0.5px solid #e5e7eb;
+                      border-radius:8px;padding:10px 12px;font-size:14px;text-align:right;box-sizing:border-box;">
+      </div>
+      <button type="submit" class="btn-primary" style="width:100%;margin-bottom:8px;">✓ Ajouter</button>
+      <button type="button" onclick="document.getElementById('modalAjout').style.display='none'"
+              class="btn-secondary" style="width:100%;">Annuler</button>
+    </form>
+  </div>
+</div>
+
+<nav class="bottom-nav">
+  <a href="{% url 'clients_liste' %}" class="nav-item"><i class="ti ti-users-group"></i><span>Accueil</span></a>
+  <a href="{% url 'saisie_client' %}" class="nav-item"><i class="ti ti-basket"></i><span>Sessions</span></a>
+  <a href="{% url 'cloture_clients' %}" class="nav-item"><i class="ti ti-checkup-list"></i><span>Clôture</span></a>
+  <a href="{% url 'historique_clients' %}" class="nav-item"><i class="ti ti-history"></i><span>Historique</span></a>
+</nav>
+{% endblock %}

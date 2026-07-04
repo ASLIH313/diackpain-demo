@@ -1,0 +1,140 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load custom_filters %}
+
+{% block title %}DiackPain — Clôture{% endblock %}
+
+{% block content %}
+<div class="topbar">
+  <div class="topbar-left">
+    <a href="{% url 'dashboard_patron' %}"
+       style="color:#EEA922;font-size:18px;margin-right:10px;text-decoration:none;">
+      <i class="ti ti-arrow-left"></i>
+    </a>
+    <div>
+      <div class="app-name">Clôture & Versement</div>
+      <div class="app-sub">{{ date_cloture|date:"d F Y" }}</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="role-pill">
+      <i class="ti ti-shield-check"></i> {{ request.user.nom }}
+    </div>
+  </div>
+</div>
+
+<!-- Sélecteur de date -->
+<div style="background:#1C1B2E;padding:0 14px 12px;display:flex;align-items:center;gap:8px;">
+  <a href="{% url 'cloture' %}?date={{ date_prev|date:'Y-m-d' }}"
+     style="flex-shrink:0;width:34px;height:34px;display:flex;align-items:center;
+            justify-content:center;border-radius:8px;border:0.5px solid rgba(255,255,255,0.15);
+            color:#EEA922;text-decoration:none;font-size:16px;">
+    <i class="ti ti-chevron-left"></i>
+  </a>
+
+  <form method="get" action="{% url 'cloture' %}"
+        style="flex:1;display:flex;align-items:center;gap:8px;">
+    <input type="date" name="date" value="{{ date_cloture|date:'Y-m-d' }}"
+           onchange="this.form.submit()"
+           style="flex:1;background:rgba(255,255,255,0.08);border:0.5px solid rgba(255,255,255,0.15);
+                  border-radius:8px;padding:8px 10px;font-size:13px;color:#fff;
+                  text-align:center;">
+  </form>
+
+  <a href="{% url 'cloture' %}?date={{ date_next|date:'Y-m-d' }}"
+     style="flex-shrink:0;width:34px;height:34px;display:flex;align-items:center;
+            justify-content:center;border-radius:8px;border:0.5px solid rgba(255,255,255,0.15);
+            color:#EEA922;text-decoration:none;font-size:16px;
+            {% if est_futur %}opacity:0.3;pointer-events:none;{% endif %}">
+    <i class="ti ti-chevron-right"></i>
+  </a>
+
+  {% if not est_aujourdhui %}
+  <a href="{% url 'cloture' %}"
+     style="flex-shrink:0;font-size:11px;padding:8px 10px;border-radius:8px;
+            background:#EEA922;color:#1C1B2E;text-decoration:none;font-weight:600;
+            white-space:nowrap;">
+    Aujourd'hui
+  </a>
+  {% endif %}
+</div>
+
+{% if not est_aujourdhui %}
+<div style="background:#FAEEDA;padding:8px 14px;font-size:11px;color:#633806;
+            display:flex;align-items:center;gap:6px;">
+  <i class="ti ti-history"></i>
+  Vous consultez la clôture du {{ date_cloture|date:"d F Y" }}.
+</div>
+{% endif %}
+
+<div class="page-body">
+
+  <div id="clotureList">
+    {% for item in versements_data %}
+    {% with distrib=item.distributeur v=item.versement %}
+    <a href="{% url 'cloture_detail' distrib.id %}?date={{ date_cloture|date:'Y-m-d' }}"
+       style="text-decoration:none;display:block;margin-bottom:8px;">
+      <div class="card" style="cursor:pointer;">
+        <div style="padding:12px 14px;display:flex;align-items:center;gap:12px;">
+
+          {% if distrib.role == 'boutique' %}
+            <div class="avatar av-boutique">
+              <i class="ti ti-building-store" style="font-size:16px;"></i>
+            </div>
+          {% else %}
+            <div class="avatar av-distrib">{{ distrib.nom|slice:":2"|upper }}</div>
+          {% endif %}
+
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:14px;font-weight:600;color:#1a1a1a;">{{ distrib.nom }}</div>
+            <div style="font-size:11px;color:#6b7280;margin-top:2px;">
+              {{ distrib.prix_unitaire }} F/pain
+              {% if distrib.reliquat > 0 %}
+                · <span style="color:#C62828;">Reliquat : {{ distrib.reliquat }} F</span>
+              {% endif %}
+            </div>
+          </div>
+
+          <div style="text-align:right;flex-shrink:0;">
+            {% if v %}
+              {% if v.est_cloture %}
+                <div style="font-size:13px;font-weight:600;">{{ v.montant_verse }} F</div>
+                {% if v.nouveau_reliquat == 0 %}
+                  <span class="badge badge-ok">Soldé ✓</span>
+                {% else %}
+                  <span class="badge badge-reliquat">Reliquat {{ v.nouveau_reliquat }} F</span>
+                {% endif %}
+              {% else %}
+                <div style="font-size:13px;font-weight:600;color:#9ca3af;">
+                  {{ v.montant_attendu }} F attendu
+                </div>
+                <span class="badge badge-pending">En attente</span>
+              {% endif %}
+            {% else %}
+              <div style="font-size:13px;color:#9ca3af;">—</div>
+              <span class="badge badge-pending">Non démarré</span>
+            {% endif %}
+          </div>
+
+          <i class="ti ti-chevron-right" style="color:#9ca3af;font-size:16px;"></i>
+        </div>
+      </div>
+    </a>
+    {% endwith %}
+    {% empty %}
+    <div style="text-align:center;padding:40px;color:#9ca3af;font-size:13px;">
+      Aucun distributeur actif.
+    </div>
+    {% endfor %}
+  </div>
+
+</div>
+
+<nav class="bottom-nav">
+  <a href="{% url 'dashboard_patron' %}" class="nav-item"><i class="ti ti-layout-dashboard"></i><span>Accueil</span></a>
+  <a href="{% url 'sessions' %}" class="nav-item"><i class="ti ti-basket"></i><span>Sessions</span></a>
+  <a href="{% url 'cloture' %}" class="nav-item active"><i class="ti ti-checkup-list"></i><span>Clôture</span></a>
+  <a href="{% url 'fiche_paie_liste' %}" class="nav-item"><i class="ti ti-wallet"></i><span>Paie</span></a>
+  <a href="{% url 'historique' %}" class="nav-item"><i class="ti ti-history"></i><span>Historique</span></a>
+</nav>
+{% endblock %}

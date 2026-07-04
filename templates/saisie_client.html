@@ -1,0 +1,365 @@
+{% extends 'base.html' %}
+{% load custom_filters %}
+
+{% block title %}DiackPain — Saisie clients{% endblock %}
+
+{% block content %}
+<div class="topbar">
+  <div class="topbar-left">
+    <a href="{% url 'clients_liste' %}"
+       style="color:#EEA922;font-size:18px;margin-right:10px;text-decoration:none;">
+      <i class="ti ti-arrow-left"></i>
+    </a>
+    <div>
+      <div class="app-name">
+        {% if type_session == 'souba' %}🌅 Karou Souba{% else %}🌆 Karou Nguone{% endif %}
+      </div>
+      <div class="app-sub">
+        {% if journee %}{{ journee.date|date:"d F Y" }}{% else %}Aucune journée ouverte{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="role-pill" style="margin-right:0;">
+      <i class="ti ti-shield-check"></i>
+      {{ request.user.nom }}
+    </div> 
+  </div>
+</div>
+
+<!-- Sélecteur de date -->
+<div style="background:#1C1B2E;padding:0 14px 12px;display:flex;align-items:center;gap:8px;">
+  <a href="?date={{ date_prev|date:'Y-m-d' }}{% if distributeur %}&distributeur={{ distributeur.id }}{% endif %}&session={{ type_session }}"
+     style="flex-shrink:0;width:34px;height:34px;display:flex;align-items:center;
+            justify-content:center;border-radius:8px;border:0.5px solid rgba(255,255,255,0.15);
+            color:#EEA922;text-decoration:none;font-size:16px;">
+    <i class="ti ti-chevron-left"></i>
+  </a>
+
+  <form method="get" action="" style="flex:1;display:flex;align-items:center;gap:8px;">
+    <input type="hidden" name="session" value="{{ type_session }}">
+    {% if distributeur %}<input type="hidden" name="distributeur" value="{{ distributeur.id }}">{% endif %}
+    <input type="date" name="date" value="{{ date_session|date:'Y-m-d' }}"
+           onchange="this.form.submit()"
+           style="flex:1;background:rgba(255,255,255,0.08);border:0.5px solid rgba(255,255,255,0.15);
+                  border-radius:8px;padding:8px 10px;font-size:13px;color:#fff;text-align:center;">
+  </form>
+
+  <a href="?date={{ date_next|date:'Y-m-d' }}{% if distributeur %}&distributeur={{ distributeur.id }}{% endif %}&session={{ type_session }}"
+     style="flex-shrink:0;width:34px;height:34px;display:flex;align-items:center;
+            justify-content:center;border-radius:8px;border:0.5px solid rgba(255,255,255,0.15);
+            color:#EEA922;text-decoration:none;font-size:16px;
+            {% if est_futur %}opacity:0.3;pointer-events:none;{% endif %}">
+    <i class="ti ti-chevron-right"></i>
+  </a>
+
+  {% if not est_aujourdhui %}
+  <a href="?date={{ today|date:'Y-m-d' }}{% if distributeur %}&distributeur={{ distributeur.id }}{% endif %}&session={{ type_session }}"
+     style="flex-shrink:0;font-size:11px;padding:8px 10px;border-radius:8px;
+            background:#EEA922;color:#1C1B2E;text-decoration:none;font-weight:600;
+            white-space:nowrap;">
+    Aujourd'hui
+  </a>
+  {% endif %}
+</div>
+
+{% if not est_aujourdhui %}
+<div style="background:#FAEEDA;padding:8px 14px;font-size:11px;color:#633806;
+            display:flex;align-items:center;gap:6px;">
+  <i class="ti ti-history"></i>
+  Vous consultez la journée du {{ date_session|date:"d F Y" }}.
+</div>
+{% endif %}
+
+<!-- Toggle Souba / Nguone -->
+<div style="background:#1C1B2E;padding:0 14px 12px;display:flex;gap:8px;">
+  <a href="?{% if distributeur %}distributeur={{ distributeur.id }}&{% endif %}session=souba&date={{ date_session|date:'Y-m-d' }}"
+     style="flex:1;padding:9px 12px;border-radius:8px;text-align:center;
+            font-size:12px;font-weight:600;text-decoration:none;
+            {% if type_session == 'souba' %}background:#EEA922;color:#1C1B2E;{% else %}border:0.5px solid rgba(255,255,255,0.15);color:rgba(255,255,255,0.5);{% endif %}">
+    🌅 Karou Souba
+  </a>
+  <a href="?{% if distributeur %}distributeur={{ distributeur.id }}&{% endif %}session=nguone&date={{ date_session|date:'Y-m-d' }}"
+     style="flex:1;padding:9px 12px;border-radius:8px;text-align:center;
+            font-size:12px;font-weight:600;text-decoration:none;
+            {% if type_session == 'nguone' %}background:#EEA922;color:#1C1B2E;{% else %}border:0.5px solid rgba(255,255,255,0.15);color:rgba(255,255,255,0.5);{% endif %}">
+    🌆 Karou Nguone
+  </a>
+</div>
+
+<!-- Search -->
+<div class="search-zone">
+  <div class="search-wrap">
+    <i class="ti ti-search search-icon"></i>
+    <input type="text" placeholder="Rechercher un distributeur..."
+           oninput="filterDistribs(this.value)">
+  </div>
+</div>
+
+<div class="page-body">
+
+  {% if messages %}
+  {% for msg in messages %}
+  <div style="background:#ECFDF5;border:1px solid #6EE7B7;border-radius:10px;
+              padding:12px 14px;margin-bottom:12px;font-size:13px;color:#065F46;">
+    <i class="ti ti-circle-check" style="margin-right:6px;"></i>{{ msg }}
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  <!-- Bannière cumul -->
+  <div style="background:#1C1B2E;border-radius:12px;padding:12px 14px;
+              margin-bottom:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+    <div style="text-align:center;">
+      <div style="font-size:10px;color:rgba(255,255,255,0.45);margin-bottom:3px;">Clients saisis</div>
+      <div style="font-size:20px;font-weight:600;color:#EEA922;">{{ total_saisis }}</div>
+      <div style="font-size:11px;color:rgba(255,255,255,0.35);">ce jour</div>
+    </div>
+    <div style="text-align:center;">
+      <div style="font-size:10px;color:rgba(255,255,255,0.45);margin-bottom:3px;">Distributeurs</div>
+      <div style="font-size:20px;font-weight:600;color:#EEA922;">{{ distributeurs|length }}</div>
+      <div style="font-size:11px;color:rgba(255,255,255,0.35);">actifs</div>
+    </div>
+    <div style="text-align:center;">
+      <div style="font-size:10px;color:rgba(255,255,255,0.45);margin-bottom:3px;">Session</div>
+      <div style="font-size:14px;font-weight:600;color:#EEA922;">
+        {% if type_session == 'souba' %}Aube–13h30{% else %}14h30–18h{% endif %}
+      </div>
+      <div style="font-size:11px;color:rgba(255,255,255,0.35);">horaires</div>
+    </div>
+  </div>
+
+  <!-- Sélecteur distributeur -->
+  <div id="distribList">
+    {% for d in distributeurs %}
+    <div class="card" style="margin-bottom:10px;" data-name="{{ d.nom|lower }}">
+      <div style="padding:10px 12px;display:flex;align-items:center;gap:10px;
+                  border-bottom:0.5px solid #e5e7eb;cursor:pointer;"
+           onclick="selectDistrib({{ d.id }}, '{{ type_session }}')">
+        <div class="avatar av-distrib">{{ d.nom|slice:":2"|upper }}</div>
+        <div style="flex:1;">
+          <div style="font-size:13px;font-weight:600;">{{ d.nom }}</div>
+          <div style="font-size:11px;color:#6b7280;">{{ d.prix_unitaire }} F / pain</div>
+        </div>
+        {% if distributeur and distributeur.id == d.id %}
+        <span style="font-size:10px;background:#EEA922;color:#1C1B2E;
+                     padding:3px 8px;border-radius:6px;font-weight:600;">
+          Sélectionné
+        </span>
+        {% endif %}
+        <i class="ti ti-chevron-right" style="color:#6b7280;font-size:16px;"></i>
+      </div>
+
+      <!-- Formulaire clients — visible seulement si ce distrib est sélectionné -->
+      {% if distributeur and distributeur.id == d.id %}
+      <div style="padding:12px 14px;">
+
+        {% if not journee %}
+        <div style="text-align:center;padding:20px;color:#9ca3af;font-size:13px;">
+          <i class="ti ti-calendar-off" style="font-size:28px;display:block;margin-bottom:6px;"></i>
+          Aucune journée ouverte aujourd'hui.
+        </div>
+
+        {% elif clients %}
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="session" value="{{ type_session }}">
+          <input type="hidden" name="distributeur_id" value="{{ distributeur.id }}">
+          <input type="hidden" name="date_session" value="{{ date_session|date:'Y-m-d' }}">
+
+          <div style="font-size:11px;color:#9ca3af;text-transform:uppercase;
+                      letter-spacing:0.5px;margin-bottom:10px;">
+            Clients de {{ distributeur.nom }}
+          </div>
+
+          <!-- Recherche client -->
+          <div class="search-zone" style="padding:0 0 10px;">
+            <div class="search-wrap">
+              <i class="ti ti-search search-icon"></i>
+              <input type="text" placeholder="Rechercher un client..."
+                     oninput="filterClients(this.value)">
+            </div>
+          </div>
+
+          <div id="clientList">
+          {% for client in clients %}
+          <div class="card" data-client-name="{{ client.nom|lower }}"
+               style="background:#f9fafb;border-radius:10px;
+                      padding:12px;margin-bottom:8px;">
+
+            <!-- Nom + badge déjà saisi -->
+            <div style="display:flex;justify-content:space-between;
+                        align-items:center;margin-bottom:10px;">
+              <div>
+                <div style="font-size:14px;font-weight:600;color:#1a1a1a;">
+                  {{ client.nom }}
+                </div>
+                <div style="font-size:11px;color:#9ca3af;">
+                  {{ client.prix_unitaire }} F/pain
+                  {% if client.reliquat > 0 %}
+                  · <span style="color:#C62828;">Reliquat {{ client.reliquat }} F</span>
+                  {% endif %}
+                </div>
+              </div>
+              {% if client.id in retraits_existants %}
+              <span style="font-size:10px;background:#ECFDF5;color:#059669;
+                           padding:3px 8px;border-radius:6px;font-weight:600;">
+                Déjà saisi
+              </span>
+              {% endif %}
+            </div>
+
+            <!-- Inputs -->
+            <!-- Inputs -->
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div>
+                <label style="font-size:11px;color:#6b7280;display:block;margin-bottom:4px;">
+                  <i class="ti ti-bread" style="margin-right:3px;"></i>Pains pris
+                </label>
+                <input type="number" name="normal_{{ client.id }}"
+                      min="0" placeholder="0"
+                      style="width:100%;background:#fff;border:1px solid #e5e7eb;
+                              border-radius:8px;padding:10px 12px;font-size:15px;
+                              font-weight:600;box-sizing:border-box;text-align:center;">
+              </div>
+            </div>
+
+            <!-- Saisies précédentes : modifiables / supprimables -->
+            {% if client.id in retraits_existants %}
+            <div style="margin-top:8px;padding:6px 8px;background:#fff;
+                        border-radius:8px;font-size:11px;color:#6b7280;
+                        border:1px solid #e5e7eb;">
+              <div style="color:#9ca3af;text-transform:uppercase;font-size:10px;
+                          letter-spacing:0.5px;margin-bottom:4px;">
+                Saisies précédentes
+              </div>
+              {% for r in retraits_existants.items %}
+                {% if r.0 == client.id %}
+                  {% for retrait in r.1 %}
+                  <div style="display:flex;align-items:center;gap:6px;padding:4px 0;
+                              {% if not forloop.last %}border-bottom:0.5px solid #f3f4f6;{% endif %}">
+                    <span style="width:38px;flex-shrink:0;color:#9ca3af;">
+                      {{ retrait.heure|time:"H\hi" }}
+                    </span>
+                    <input type="number" name="quantite_{{ retrait.id }}"
+                           value="{{ retrait.quantite }}" min="1"
+                           style="width:56px;padding:4px 6px;border:1px solid #e5e7eb;
+                                  border-radius:6px;font-size:12px;font-weight:600;
+                                  text-align:center;">
+                    <span style="flex:1;font-size:10px;color:#9ca3af;">pains</span>
+                    <button type="submit"
+                            formaction="{% url 'modifier_retrait_client' retrait.id %}"
+                            formmethod="post" title="Modifier"
+                            style="border:none;background:transparent;color:#EEA922;
+                                   cursor:pointer;padding:2px 5px;font-size:13px;">
+                      <i class="ti ti-edit"></i>
+                    </button>
+                    <button type="submit"
+                            formaction="{% url 'supprimer_retrait_client' retrait.id %}"
+                            formmethod="post" title="Supprimer"
+                            onclick="return confirm('Supprimer ce retrait de {{ retrait.quantite }} pains ?');"
+                            style="border:none;background:transparent;color:#C62828;
+                                   cursor:pointer;padding:2px 5px;font-size:13px;">
+                      <i class="ti ti-trash"></i>
+                    </button>
+                  </div>
+                  {% endfor %}
+                {% endif %}
+              {% endfor %}
+            </div>
+            {% endif %}
+
+            <!-- Bande enregistrée (total déjà saisi ce jour pour ce client) -->
+            {% if client.id in totaux_client %}
+            <div style="margin-top:8px;padding:8px 10px;background:#ECFDF5;
+                        border-radius:8px;display:flex;justify-content:space-between;
+                        align-items:center;">
+              <span style="font-size:11px;color:#059669;font-weight:600;">
+                <i class="ti ti-circle-check"></i> Enregistré aujourd'hui
+              </span>
+              <span style="font-size:13px;font-weight:700;color:#059669;">
+                {{ totaux_client|get_item:client.id }} pains
+              </span>
+            </div>
+            {% endif %}
+
+          </div>
+          {% endfor %}
+          </div>
+          <!-- /clientList (ouvert plus haut) -->
+
+          <!-- Info saisie par -->
+          <div style="font-size:11px;padding:8px 10px;border-radius:8px;margin-bottom:10px;
+               {% if request.user.role == 'patron' %}background:#FAEEDA;color:#633806;
+               {% elif request.user.role == 'gestionnaire' %}background:#E1F5EE;color:#085041;
+               {% else %}background:#EDE9FE;color:#3C3489;{% endif %}">
+            <i class="ti ti-shield-check" style="font-size:12px;"></i>
+            Saisie par {{ request.user.nom }} ({{ request.user.get_role_display }})
+          </div>
+
+          <button type="submit"
+                  style="width:100%;background:#1D9E75;color:#fff;border:none;
+                         border-radius:12px;padding:14px;font-size:15px;
+                         font-weight:700;cursor:pointer;">
+            <i class="ti ti-check" style="margin-right:6px;"></i>
+            Enregistrer la saisie
+          </button>
+        </form>
+
+        {% else %}
+        <div style="text-align:center;padding:20px;color:#9ca3af;font-size:13px;">
+          <i class="ti ti-users-group" style="font-size:28px;display:block;margin-bottom:6px;"></i>
+          {{ distributeur.nom }} n'a aucun client actif.
+          <br>
+          <a href="{% url 'nouveau_client' %}"
+             style="color:#EEA922;text-decoration:none;margin-top:8px;display:inline-block;">
+            + Ajouter un client
+          </a>
+        </div>
+        {% endif %}
+
+      </div>
+      {% endif %}
+
+    </div>
+    {% empty %}
+    <div style="text-align:center;padding:40px;color:#9ca3af;font-size:13px;">
+      Aucun distributeur actif.
+    </div>
+    {% endfor %}
+  </div>
+
+  <div style="height:80px;"></div>
+
+</div>
+
+
+<!-- Nav clients -->
+<nav class="bottom-nav">
+  <a href="{% url 'clients_liste' %}" class="nav-item active"><i class="ti ti-users-group"></i><span>Accueil</span></a>
+  <a href="{% url 'saisie_client' %}" class="nav-item"><i class="ti ti-basket"></i><span>Sessions</span></a>
+  <a href="{% url 'cloture_clients' %}" class="nav-item"><i class="ti ti-checkup-list"></i><span>Clôture</span></a>
+  <a href="{% url 'historique_clients' %}" class="nav-item"><i class="ti ti-history"></i><span>Historique</span></a>
+</nav>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function selectDistrib(id, session) {
+  var date = '{{ date_session|date:"Y-m-d" }}';
+  window.location.href = '?distributeur=' + id + '&session=' + session + '&date=' + date;
+}
+function filterDistribs(v) {
+  v = v.toLowerCase().trim();
+  document.querySelectorAll('#distribList .card').forEach(function(c) {
+    c.style.display = (!v || c.dataset.name.includes(v)) ? '' : 'none';
+  });
+}
+function filterClients(v) {
+  v = v.toLowerCase().trim();
+  document.querySelectorAll('#clientList > div[data-client-name]').forEach(function(c) {
+    c.style.display = (!v || c.dataset.clientName.includes(v)) ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}

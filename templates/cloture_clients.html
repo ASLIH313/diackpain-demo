@@ -1,0 +1,172 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load custom_filters %}
+
+{% block title %}DiackPain — Clôture clients{% endblock %}
+
+{% block content %}
+<div class="topbar">
+  <div class="topbar-left">
+    <a href="{% url 'clients_liste' %}"
+       style="color:#EEA922;font-size:18px;margin-right:10px;text-decoration:none;">
+      <i class="ti ti-arrow-left"></i>
+    </a>
+    <div>
+      <div class="app-name">Clôture clients</div>
+      <div class="app-sub">{{ date_cloture|date:"d F Y" }}</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="role-pill">
+      <i class="ti ti-shield-check"></i> {{ request.user.nom }}
+    </div>
+  </div>
+</div>
+
+<!-- Sélecteur de date -->
+<div style="background:#1C1B2E;padding:0 14px 12px;display:flex;align-items:center;gap:8px;">
+  <a href="{% url 'cloture_clients' %}?date={{ date_prev|date:'Y-m-d' }}{% if search %}&q={{ search|urlencode }}{% endif %}"
+     style="flex-shrink:0;width:34px;height:34px;display:flex;align-items:center;
+            justify-content:center;border-radius:8px;border:0.5px solid rgba(255,255,255,0.15);
+            color:#EEA922;text-decoration:none;font-size:16px;">
+    <i class="ti ti-chevron-left"></i>
+  </a>
+
+  <form method="get" action="{% url 'cloture_clients' %}"
+        style="flex:1;display:flex;align-items:center;gap:8px;">
+    <input type="date" name="date" value="{{ date_cloture|date:'Y-m-d' }}"
+           onchange="this.form.submit()"
+           style="flex:1;background:rgba(255,255,255,0.08);border:0.5px solid rgba(255,255,255,0.15);
+                  border-radius:8px;padding:8px 10px;font-size:13px;color:#fff;text-align:center;">
+    {% if search %}<input type="hidden" name="q" value="{{ search }}">{% endif %}
+  </form>
+
+  <a href="{% url 'cloture_clients' %}?date={{ date_next|date:'Y-m-d' }}{% if search %}&q={{ search|urlencode }}{% endif %}"
+     style="flex-shrink:0;width:34px;height:34px;display:flex;align-items:center;
+            justify-content:center;border-radius:8px;border:0.5px solid rgba(255,255,255,0.15);
+            color:#EEA922;text-decoration:none;font-size:16px;
+            {% if est_futur %}opacity:0.3;pointer-events:none;{% endif %}">
+    <i class="ti ti-chevron-right"></i>
+  </a>
+
+  {% if not est_aujourdhui %}
+  <a href="{% url 'cloture_clients' %}"
+     style="flex-shrink:0;font-size:11px;padding:8px 10px;border-radius:8px;
+            background:#EEA922;color:#1C1B2E;text-decoration:none;font-weight:600;
+            white-space:nowrap;">
+    Aujourd'hui
+  </a>
+  {% endif %}
+</div>
+
+{% if not est_aujourdhui %}
+<div style="background:#FAEEDA;padding:8px 14px;font-size:11px;color:#633806;
+            display:flex;align-items:center;gap:6px;">
+  <i class="ti ti-history"></i>
+  Vous consultez la clôture du {{ date_cloture|date:"d F Y" }}.
+</div>
+{% endif %}
+
+<div class="page-body">
+
+  {% if messages %}
+  {% for msg in messages %}
+  <div style="background:{% if msg.tags == 'error' %}#FEF2F2{% else %}#ECFDF5{% endif %};
+              border:0.5px solid {% if msg.tags == 'error' %}#FCA5A5{% else %}#6EE7B7{% endif %};
+              border-radius:10px;padding:12px 14px;margin-bottom:12px;font-size:13px;
+              color:{% if msg.tags == 'error' %}#C62828{% else %}#065F46{% endif %};">
+    <i class="ti ti-{% if msg.tags == 'error' %}alert-circle{% else %}circle-check{% endif %}"
+       style="margin-right:6px;"></i>{{ msg }}
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  <!-- Recherche -->
+  <form method="get" action="{% url 'cloture_clients' %}" style="margin-bottom:12px;">
+    <input type="hidden" name="date" value="{{ date_cloture|date:'Y-m-d' }}">
+    <div style="position:relative;">
+      <i class="ti ti-search" style="position:absolute;left:12px;top:50%;
+         transform:translateY(-50%);color:#9ca3af;font-size:14px;"></i>
+      <input type="text" name="q" value="{{ search }}"
+             placeholder="Rechercher un client ou distributeur..."
+             style="width:100%;padding:10px 14px 10px 36px;border-radius:10px;
+                    border:0.5px solid #e5e7eb;background:#fff;color:#1a1a1a;
+                    box-sizing:border-box;font-size:13px;">
+      {% if search %}
+      <a href="{% url 'cloture_clients' %}?date={{ date_cloture|date:'Y-m-d' }}"
+         style="position:absolute;right:12px;top:50%;transform:translateY(-50%);
+                color:#9ca3af;font-size:12px;text-decoration:none;">Effacer</a>
+      {% endif %}
+    </div>
+  </form>
+
+  <!-- Liste clients à clôturer -->
+  <div id="clotureList">
+    {% for item in a_cloturer %}
+    <a href="{% url 'cloture_client_detail' item.client.id %}?date={{ date_cloture|date:'Y-m-d' }}"
+       style="text-decoration:none;display:block;margin-bottom:8px;">
+      <div class="card" style="cursor:pointer;">
+        <div style="padding:12px 14px;display:flex;align-items:center;gap:12px;">
+
+          <div class="avatar av-distrib">{{ item.client.nom|slice:":2"|upper }}</div>
+
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:14px;font-weight:600;color:#1a1a1a;">{{ item.client.nom }}</div>
+            <div style="font-size:11px;color:#6b7280;margin-top:2px;">
+              <span style="background:#EDE9FE;color:#3C3489;padding:1px 6px;border-radius:8px;
+                           font-size:10px;font-weight:600;margin-right:4px;">
+                {{ item.client.distributeur.nom }}
+              </span>
+              {{ item.client.prix_unitaire }} F/pain
+              {% if item.client.reliquat > 0 %}
+                · <span style="color:#C62828;">Reliquat : {{ item.client.reliquat }} F</span>
+              {% endif %}
+            </div>
+          </div>
+
+          <div style="text-align:right;flex-shrink:0;">
+            {% if item.versement %}
+              {% if item.versement.est_cloture %}
+                <div style="font-size:13px;font-weight:600;">{{ item.versement.montant_verse }} F</div>
+                {% if item.versement.nouveau_reliquat == 0 %}
+                  <span class="badge badge-ok">Soldé ✓</span>
+                {% else %}
+                  <span class="badge badge-reliquat">Reliquat {{ item.versement.nouveau_reliquat }} F</span>
+                {% endif %}
+              {% else %}
+                <div style="font-size:13px;font-weight:600;color:#9ca3af;">
+                  {{ item.versement.montant_attendu }} F attendu
+                </div>
+                <span class="badge badge-pending">En attente</span>
+              {% endif %}
+            {% else %}
+              <div style="font-size:13px;color:#9ca3af;">—</div>
+              <span class="badge badge-pending">Non démarré</span>
+            {% endif %}
+          </div>
+
+          <i class="ti ti-chevron-right" style="color:#9ca3af;font-size:16px;"></i>
+        </div>
+      </div>
+    </a>
+    {% empty %}
+    <div style="text-align:center;padding:60px 20px;color:#9ca3af;">
+      <i class="ti ti-circle-check" style="font-size:48px;display:block;margin-bottom:12px;color:#1D9E75;"></i>
+      <div style="font-size:15px;font-weight:600;color:#1a1a1a;margin-bottom:6px;">Tout est à jour</div>
+      <div style="font-size:13px;">
+        {% if search %}Aucun client correspondant.{% else %}Aucun client actif trouvé pour cette date.{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div style="margin-bottom:80px;"></div>
+</div>
+
+<nav class="bottom-nav">
+  <a href="{% url 'clients_liste' %}" class="nav-item"><i class="ti ti-users-group"></i><span>Accueil</span></a>
+  <a href="{% url 'saisie_client' %}" class="nav-item"><i class="ti ti-basket"></i><span>Sessions</span></a>
+  <a href="{% url 'cloture_clients' %}" class="nav-item active"><i class="ti ti-checkup-list"></i><span>Clôture</span></a>
+  <a href="{% url 'historique_clients' %}" class="nav-item"><i class="ti ti-history"></i><span>Historique</span></a>
+</nav>
+{% endblock %}

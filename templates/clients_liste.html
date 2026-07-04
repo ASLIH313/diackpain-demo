@@ -1,0 +1,188 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}DiackPain — Clients{% endblock %}
+
+{% block content %}
+<div class="topbar">
+  <div class="topbar-left">
+    <a href="{% url 'dashboard_patron' %}"
+       style="color:#EEA922;font-size:18px;margin-right:10px;text-decoration:none;">
+      <i class="ti ti-arrow-left"></i>
+    </a>
+    <div>
+      <div class="app-name">Clients</div>
+      <div class="app-sub">Tableau de bord</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <a href="{% url 'gestion_clients' %}"
+       style="font-size:11px;padding:6px 12px;border-radius:8px;border:0.5px solid rgba(255,255,255,0.2);
+              color:#EEA922;text-decoration:none;display:flex;align-items:center;gap:5px;">
+      <i class="ti ti-settings" style="font-size:13px;"></i> Gérer
+    </a>
+  </div>
+</div>
+
+<!-- Barre de recherche -->
+<div class="search-zone">
+  <div class="search-wrap">
+    <i class="ti ti-search search-icon"></i>
+    <input type="text" id="searchInput" placeholder="Rechercher un client..." oninput="filtrerClients(this.value)">
+  </div>
+</div>
+
+<div class="page-body">
+
+  {% if messages %}
+  {% for msg in messages %}
+  <div style="background:{% if msg.tags == 'error' %}#FEF2F2{% else %}#ECFDF5{% endif %};
+              border:0.5px solid {% if msg.tags == 'error' %}#FCA5A5{% else %}#6EE7B7{% endif %};
+              border-radius:10px;padding:12px 14px;margin-bottom:12px;font-size:13px;
+              color:{% if msg.tags == 'error' %}#C62828{% else %}#065F46{% endif %};">
+    <i class="ti ti-{% if msg.tags == 'error' %}alert-circle{% else %}circle-check{% endif %}"
+       style="margin-right:6px;"></i>{{ msg }}
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  <!-- Bandeau reliquats actifs -->
+  {% if clients_reliquat %}
+  <div style="background:#FAEEDA;border:0.5px solid #f0d090;border-radius:10px;
+              padding:10px 14px;margin-bottom:14px;display:flex;align-items:center;gap:8px;">
+    <i class="ti ti-alert-triangle" style="color:#EEA922;font-size:16px;flex-shrink:0;"></i>
+    <div style="flex:1;font-size:12px;color:#633806;">
+      <strong>Reliquats actifs :</strong>
+      {% for c in clients_reliquat %}
+        {{ c.nom }} : {{ c.reliquat }} F{% if not forloop.last %} · {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Stats rapides -->
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;">
+    <div class="card" style="text-align:center;padding:10px 8px;margin-bottom:0;">
+      <div style="font-size:10px;color:#6b7280;margin-bottom:3px;">Total clients</div>
+      <div style="font-size:18px;font-weight:600;">{{ total_clients }}</div>
+    </div>
+    <div class="card" style="text-align:center;padding:10px 8px;margin-bottom:0;">
+      <div style="font-size:10px;color:#6b7280;margin-bottom:3px;">Avec reliquat</div>
+      <div style="font-size:18px;font-weight:600;color:#C62828;">{{ clients_reliquat|length }}</div>
+    </div>
+    <div class="card" style="text-align:center;padding:10px 8px;margin-bottom:0;">
+      <div style="font-size:10px;color:#6b7280;margin-bottom:3px;">Total reliquats</div>
+      <div style="font-size:13px;font-weight:600;color:#C62828;">{{ total_reliquats }} F</div>
+    </div>
+  </div>
+
+  
+
+  <!-- Liste groupée par distributeur -->
+  <div id="clientList">
+  {% for groupe in groupes %}
+  <div class="distrib-group" data-group="{{ groupe.distributeur.nom|lower }}">
+
+    <!-- Header distributeur (collapsible) -->
+    <div onclick="toggleGroup(this)"
+         style="display:flex;align-items:center;gap:10px;margin:14px 0 8px;cursor:pointer;">
+      <div class="avatar av-distrib" style="width:32px;height:32px;font-size:11px;flex-shrink:0;">
+        {{ groupe.distributeur.nom|slice:":2"|upper }}
+      </div>
+      <div style="flex:1;">
+        <div style="font-size:13px;font-weight:700;color:#1a1a1a;">{{ groupe.distributeur.nom }}</div>
+        <div style="font-size:11px;color:#9ca3af;">
+          {{ groupe.nb_clients }} client{{ groupe.nb_clients|pluralize }}
+          · {{ groupe.distributeur.prix_unitaire }} F/pain
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <i class="ti ti-chevron-down" style="color:#9ca3af;font-size:15px;transition:transform .2s;"></i>
+      </div>
+    </div>
+
+    <!-- Clients du groupe -->
+    <div class="group-items">
+    {% for client in groupe.clients %}
+    <div style="display:block;margin-bottom:6px;" data-name="{{ client.nom|lower }}">
+      <div class="card">
+        <div style="padding:12px 14px;display:flex;align-items:center;gap:12px;">
+          <div style="flex:1;">
+            <div style="font-size:14px;font-weight:600;color:#1a1a1a;">{{ client.nom }}</div>
+            <div style="font-size:11px;color:#9ca3af;margin-top:2px;">
+              {{ client.prix_unitaire }} F/pain · clôture journalière
+            </div>
+          </div>
+          <div style="text-align:right;flex-shrink:0;">
+            {% if client.reliquat > 0 %}
+              <div style="font-size:13px;font-weight:700;color:#C62828;">{{ client.reliquat }} F</div>
+              <div style="font-size:10px;color:#9ca3af;">reliquat</div>
+            {% elif client.reliquat < 0 %}
+              <div style="font-size:13px;font-weight:700;color:#1D9E75;">{{ client.reliquat }} F</div>
+              <div style="font-size:10px;color:#9ca3af;">avance</div>
+            {% else %}
+              <div style="font-size:13px;color:#9ca3af;">0 F</div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+    </div>
+
+  </div>
+  {% empty %}
+  <div style="text-align:center;padding:50px 20px;color:#9ca3af;">
+    <i class="ti ti-users-group" style="font-size:40px;display:block;margin-bottom:10px;"></i>
+    <div style="font-size:14px;font-weight:600;margin-bottom:6px;">Aucun client enregistré</div>
+    <a href="{% url 'nouveau_client' %}" style="color:#EEA922;font-size:13px;text-decoration:none;">
+      + Ajouter un client
+    </a>
+  </div>
+  {% endfor %}
+  </div>
+
+  <div style="margin-bottom:80px;"></div>
+</div>
+
+<!-- Nav clients -->
+<nav class="bottom-nav">
+  <a href="{% url 'clients_liste' %}" class="nav-item active"><i class="ti ti-users-group"></i><span>Accueil</span></a>
+  <a href="{% url 'saisie_client' %}" class="nav-item"><i class="ti ti-basket"></i><span>Sessions</span></a>
+  <a href="{% url 'cloture_clients' %}" class="nav-item"><i class="ti ti-checkup-list"></i><span>Clôture</span></a>
+  <a href="{% url 'historique_clients' %}" class="nav-item"><i class="ti ti-history"></i><span>Historique</span></a>
+</nav>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function toggleGroup(header) {
+  var items  = header.nextElementSibling;
+  var chevron = header.querySelector('.ti-chevron-down, .ti-chevron-up');
+  if (items.style.display === 'none') {
+    items.style.display = 'block';
+    chevron.classList.replace('ti-chevron-up', 'ti-chevron-down');
+  } else {
+    items.style.display = 'none';
+    chevron.classList.replace('ti-chevron-down', 'ti-chevron-up');
+  }
+}
+function filtrerClients(q) {
+  q = q.toLowerCase().trim();
+  document.querySelectorAll('[data-name]').forEach(function(el) {
+    el.style.display = (!q || el.dataset.name.includes(q)) ? 'block' : 'none';
+  });
+  // Cacher les groupes vides
+  document.querySelectorAll('.distrib-group').forEach(function(grp) {
+    var items = grp.querySelectorAll('[data-name]');
+    var visible = Array.from(items).some(function(i){ return i.style.display !== 'none'; });
+    // Si recherche active, forcer l'affichage des items pour voir les résultats
+    if (q) {
+      grp.querySelector('.group-items').style.display = 'block';
+    }
+    grp.style.display = visible ? 'block' : 'none';
+  });
+}
+</script>
+{% endblock %}

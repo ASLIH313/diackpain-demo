@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}DiackPain — Boutique{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div class="topbar-left">
+    <a href="{% url 'dashboard_patron' %}"
+       style="color:#EEA922;font-size:18px;margin-right:10px;text-decoration:none;">
+      <i class="ti ti-arrow-left"></i>
+    </a>
+    <div>
+      <div class="app-name">Boutique</div>
+    </div>
+  </div>
+</div>
+
+<div style="padding:20px;text-align:center;color:#6b7280;">
+  Page boutique en construction
+</div>
+
+<nav class="bottom-nav">
+  <a href="{% url 'dashboard_patron' %}" class="nav-item"><i class="ti ti-layout-dashboard"></i><span>Accueil</span></a>
+  <a href="{% url 'sessions' %}" class="nav-item"><i class="ti ti-basket"></i><span>Sessions</span></a>
+  <a href="{% url 'cloture' %}" class="nav-item active"><i class="ti ti-checkup-list"></i><span>Clôture</span></a>
+  <a href="{% url 'boutique' %}" class="nav-item nav-boutique"><i class="ti ti-building-store"></i><span>Boutique</span></a>
+  <a href="{% url 'historique' %}" class="nav-item"><i class="ti ti-history"></i><span>Historique</span></a>
+</nav>
+{% endblock %}

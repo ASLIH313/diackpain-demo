@@ -1,0 +1,391 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load custom_filters %}
+
+{% block title %}DiackPain — Sessions{% endblock %}
+
+{% block content %}
+<div class="topbar">
+  <div class="topbar-left">
+    <a href="{% url 'dashboard_patron' %}"
+       style="color:#EEA922;font-size:18px;margin-right:10px;text-decoration:none;">
+      <i class="ti ti-arrow-left"></i>
+    </a>
+    <div>
+      <div class="app-name">
+        {% if type_session == 'souba' %}🌅 Karou Souba{% else %}🌆 Karou Nguone{% endif %}
+      </div>
+      <div class="app-sub">{{ date_session|date:"d F Y" }}</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="role-pill" style="margin-right:0;">
+      <i class="ti ti-shield-check"></i>
+      {{ request.user.nom }}
+    </div>
+  </div>
+</div>
+
+<!-- Sélecteur de date -->
+<div style="background:#1C1B2E;padding:0 14px 12px;display:flex;align-items:center;gap:8px;">
+  <a href="{% url 'sessions_type' type_session %}?date={{ date_prev|date:'Y-m-d' }}"
+     style="flex-shrink:0;width:34px;height:34px;display:flex;align-items:center;
+            justify-content:center;border-radius:8px;border:0.5px solid rgba(255,255,255,0.15);
+            color:#EEA922;text-decoration:none;font-size:16px;">
+    <i class="ti ti-chevron-left"></i>
+  </a>
+
+  <form method="get" action="{% url 'sessions_type' type_session %}"
+        style="flex:1;display:flex;align-items:center;gap:8px;">
+    <input type="date" name="date" value="{{ date_session|date:'Y-m-d' }}"
+           onchange="this.form.submit()"
+           style="flex:1;background:rgba(255,255,255,0.08);border:0.5px solid rgba(255,255,255,0.15);
+                  border-radius:8px;padding:8px 10px;font-size:13px;color:#fff;
+                  text-align:center;">
+  </form>
+
+  <a href="{% url 'sessions_type' type_session %}?date={{ date_next|date:'Y-m-d' }}"
+     style="flex-shrink:0;width:34px;height:34px;display:flex;align-items:center;
+            justify-content:center;border-radius:8px;border:0.5px solid rgba(255,255,255,0.15);
+            color:#EEA922;text-decoration:none;font-size:16px;
+            {% if est_futur %}opacity:0.3;pointer-events:none;{% endif %}">
+    <i class="ti ti-chevron-right"></i>
+  </a>
+
+  {% if not est_aujourdhui %}
+  <a href="{% url 'sessions_type' type_session %}"
+     style="flex-shrink:0;font-size:11px;padding:8px 10px;border-radius:8px;
+            background:#EEA922;color:#1C1B2E;text-decoration:none;font-weight:600;
+            white-space:nowrap;">
+    Aujourd'hui
+  </a>
+  {% endif %}
+</div>
+
+{% if not est_aujourdhui %}
+<div style="background:#FAEEDA;padding:8px 14px;font-size:11px;color:#633806;
+            display:flex;align-items:center;gap:6px;">
+  <i class="ti ti-history"></i>
+  Vous consultez/modifiez la journée du {{ date_session|date:"d F Y" }} — pas celle d'aujourd'hui.
+</div>
+{% endif %}
+
+<!-- Toggle Souba / Nguone -->
+<div style="background:#1C1B2E;padding:0 14px 12px;display:flex;gap:8px;">
+  <a href="{% url 'sessions_type' 'souba' %}?date={{ date_session|date:'Y-m-d' }}"
+     style="flex:1;padding:9px 12px;border-radius:8px;text-align:center;
+            font-size:12px;font-weight:600;text-decoration:none;
+            {% if type_session == 'souba' %}background:#EEA922;color:#1C1B2E;{% else %}border:0.5px solid rgba(255,255,255,0.15);color:rgba(255,255,255,0.5);{% endif %}">
+    🌅 Karou Souba
+  </a>
+  <a href="{% url 'sessions_type' 'nguone' %}?date={{ date_session|date:'Y-m-d' }}"
+     style="flex:1;padding:9px 12px;border-radius:8px;text-align:center;
+            font-size:12px;font-weight:600;text-decoration:none;
+            {% if type_session == 'nguone' %}background:#EEA922;color:#1C1B2E;{% else %}border:0.5px solid rgba(255,255,255,0.15);color:rgba(255,255,255,0.5);{% endif %}">
+    🌆 Karou Nguone
+  </a>
+</div>
+
+<!-- Search -->
+<div class="search-zone">
+  <div class="search-wrap">
+    <i class="ti ti-search search-icon"></i>
+    <input type="text" placeholder="Rechercher un distributeur..."
+           oninput="filterSessions(this.value)">
+  </div>
+</div>
+
+<div class="page-body">
+
+  <!-- Bannière cumul -->
+  <div style="background:#1C1B2E;border-radius:12px;padding:12px 14px;
+              margin-bottom:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+    <div style="text-align:center;">
+      <div style="font-size:10px;color:rgba(255,255,255,0.45);margin-bottom:3px;">Total pains sortis</div>
+      <div style="font-size:20px;font-weight:600;color:#EEA922;">{{ total_pains }}</div>
+      <div style="font-size:11px;color:rgba(255,255,255,0.35);">
+        {% if type_session == 'souba' %}Karou Souba{% else %}Karou Nguone{% endif %}
+      </div>
+    </div>
+    <div style="text-align:center;">
+      <div style="font-size:10px;color:rgba(255,255,255,0.45);margin-bottom:3px;">Distributeurs</div>
+      <div style="font-size:20px;font-weight:600;color:#EEA922;">{{ distributeurs.count }}</div>
+      <div style="font-size:11px;color:rgba(255,255,255,0.35);">actifs</div>
+    </div>
+    <div style="text-align:center;">
+      <div style="font-size:10px;color:rgba(255,255,255,0.45);margin-bottom:3px;">Session</div>
+      <div style="font-size:14px;font-weight:600;color:#EEA922;">
+        {% if type_session == 'souba' %}Aube–13h30{% else %}14h30–18h{% endif %}
+      </div>
+      <div style="font-size:11px;color:rgba(255,255,255,0.35);">horaires</div>
+    </div>
+  </div>
+
+  <!-- Cartes distributeurs -->
+  <div id="sessionList">
+    {% for distrib in distributeurs %}
+    <div class="card" style="margin-bottom:10px;" data-name="{{ distrib.nom|lower }}">
+
+      <!-- En-tête distributeur -->
+      <div style="padding:10px 12px;display:flex;align-items:center;gap:10px;
+                  border-bottom:0.5px solid #e5e7eb;cursor:pointer;"
+           onclick="toggleDistrib('distrib-{{ distrib.id }}', 'chev-{{ distrib.id }}')">
+        {% if distrib.role == 'boutique' %}
+          <div class="avatar av-boutique">
+            <i class="ti ti-building-store" style="font-size:16px;"></i>
+          </div>
+        {% else %}
+          <div class="avatar av-distrib">{{ distrib.nom|slice:":2"|upper }}</div>
+        {% endif %}
+        <div style="flex:1;">
+          <div style="font-size:13px;font-weight:600;">{{ distrib.nom }}</div>
+          <div style="font-size:11px;color:#6b7280;">{{ distrib.prix_unitaire }} F / pain</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:14px;font-weight:600;" id="total-{{ distrib.id }}">
+            {% with retraits=retraits_par_distrib|get_item:distrib.id %}
+              {% if retraits %}
+                {{ retraits|length }} retrait{% if retraits|length > 1 %}s{% endif %}
+              {% else %}
+                0 retrait
+              {% endif %}
+            {% endwith %}
+          </div>
+          <div style="font-size:11px;color:#6b7280;">
+            {% with retraits=retraits_par_distrib|get_item:distrib.id %}
+              {% if retraits %}
+                {% with total=0 %}
+                  <!-- somme calculée côté view -->
+                  <span id="montant-{{ distrib.id }}">—</span>
+                {% endwith %}
+              {% endif %}
+            {% endwith %}
+          </div>
+        </div>
+        {% if distrib.id in distributeurs_verrouilles_ids %}
+        <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:#085041;">
+          <i class="ti ti-lock" style="font-size:14px;"></i> Clôturé pour {{ date_session|date:'d/m' }}
+        </div>
+        {% endif %}
+        <i class="ti ti-chevron-down" id="chev-{{ distrib.id }}"
+           style="color:#6b7280;font-size:16px;transition:transform .2s;"></i>
+      </div>
+
+      <!-- Liste retraits -->
+      <div id="distrib-{{ distrib.id }}" style="display:none;">
+        {% with retraits=retraits_par_distrib|get_item:distrib.id %}
+          {% if retraits %}
+            {% for retrait in retraits %}
+            <div style="display:flex;align-items:center;gap:6px;
+                        padding:7px 12px;border-bottom:0.5px solid #f3f4f6;flex-wrap:wrap;">
+              <div style="width:42px;font-size:11px;color:#6b7280;flex-shrink:0;">
+                {{ retrait.heure|time:"H\hi" }}
+              </div>
+              <div style="flex:1;font-size:13px;font-weight:500;">
+                {% if retrait.type_retrait == 'transfert' %}−{% elif retrait.type_retrait == 'reception' %}+{% endif %}
+                {{ retrait.quantite }} pains
+              </div>
+              <div style="font-size:12px;color:#6b7280;">
+                {{ retrait.quantite|add:"0"|floatformat:"0" }}
+                × {{ distrib.prix_unitaire }} F
+              </div>
+              <!-- Badge qui a saisi -->
+              <span style="font-size:10px;padding:2px 6px;border-radius:10px;
+                {% if retrait.saisi_par.role == 'patron' %}background:#FAEEDA;color:#633806;
+                {% elif retrait.saisi_par.role == 'gestionnaire' %}background:#E1F5EE;color:#085041;
+                {% else %}background:#EDE9FE;color:#3C3489;{% endif %}">
+                {{ retrait.saisi_par.nom }}
+              </span>
+              <!-- Statut validation -->
+              {% if retrait.est_valide %}
+                <span class="badge badge-ok">Validé</span>
+              {% else %}
+                {% if request.user.peut_valider and distrib.id not in distributeurs_verrouilles_ids %}
+                  <form method="post" action="{% url 'valider_retrait' retrait.id %}"
+                        style="display:inline;">
+                    {% csrf_token %}
+                    <input type="hidden" name="date_session" value="{{ date_session|date:'Y-m-d' }}">
+                    <button type="submit"
+                            style="font-size:10px;padding:2px 8px;border-radius:10px;
+                                   background:#FAEEDA;color:#633806;border:none;cursor:pointer;">
+                      Valider
+                    </button>
+                  </form>
+                {% else %}
+                  <span class="badge badge-pending">En attente</span>
+                {% endif %}
+              {% endif %}
+              <!-- Suppression (patron/gestionnaire) -->
+              {% if request.user.peut_valider and distrib.id not in distributeurs_verrouilles_ids %}
+              <form method="post" action="{% url 'supprimer_retrait' retrait.id %}"
+                    style="display:inline;"
+                    onsubmit="return confirm('Supprimer ce retrait de {{ retrait.quantite }} pains ? Cette action est définitive.');">
+                {% csrf_token %}
+                <input type="hidden" name="date_session" value="{{ date_session|date:'Y-m-d' }}">
+                <button type="submit"
+                        style="font-size:13px;padding:2px 6px;border-radius:8px;
+                               background:transparent;color:#C62828;border:none;
+                               cursor:pointer;line-height:1;">
+                  <i class="ti ti-trash"></i>
+                </button>
+              </form>
+              {% endif %}
+              <!-- Note si présente -->
+              {% if retrait.note %}
+              <div style="width:100%;padding-left:42px;font-size:11px;
+                          color:#6b7280;font-style:italic;padding-top:2px;">
+                <i class="ti ti-notes" style="font-size:11px;"></i> {{ retrait.note }}
+              </div>
+              {% endif %}
+              {% if retrait.type_retrait == 'transfert' %}
+              <div style="width:100%;padding-left:42px;font-size:11px;color:#92400E;">
+                <i class="ti ti-arrow-right" style="font-size:11px;"></i>
+                Transfert vers
+                {% if retrait.transfert_source %}
+                  {{ retrait.transfert_source.distributeur_dest.nom }}
+                {% endif %}
+              </div>
+              {% endif %}
+            </div>
+            {% endfor %}
+          {% else %}
+            <div style="padding:12px;text-align:center;font-size:12px;color:#9ca3af;">
+              Aucun retrait pour cette session
+            </div>
+          {% endif %}
+        {% endwith %}
+
+        <!-- Formulaire ajout retrait -->
+        {% if distrib.id not in distributeurs_verrouilles_ids %}
+        <form method="post" action="{% url 'ajouter_retrait' %}"
+              style="padding:10px 12px;background:#f9fafb;border-top:0.5px solid #e5e7eb;">
+          {% csrf_token %}
+          <input type="hidden" name="distributeur_id" value="{{ distrib.id }}">
+          <input type="hidden" name="type_session" value="{{ type_session }}">
+          <input type="hidden" name="date_session" value="{{ date_session|date:'Y-m-d' }}">
+
+          <div style="display:flex;gap:8px;margin-bottom:6px;">
+            <input type="number" name="quantite" placeholder="Qté" min="1"
+                   style="width:80px;background:#fff;border:0.5px solid #e5e7eb;
+                          border-radius:8px;padding:8px 10px;font-size:14px;text-align:right;"
+                   oninput="previewCalc(this, {{ distrib.prix_unitaire }}, 'prev-{{ distrib.id }}')">
+            <select name="type_retrait"
+                    style="flex:1;background:#fff;border:0.5px solid #e5e7eb;
+                           border-radius:8px;padding:8px 10px;font-size:12px;"
+                    onchange="toggleTransfert(this, 'dest-{{ distrib.id }}'), toggleNote(this, 'note-{{ distrib.id }}')">
+              <option value="normal">Retrait normal</option>
+              <option value="transfert">Transfert (−)</option>
+              <option value="reception">Réception (+)</option>
+            </select>
+            <button type="submit"
+                    style="padding:8px 14px;background:#1C1B2E;color:#EEA922;
+                           border:none;border-radius:8px;font-size:12px;
+                           font-weight:600;cursor:pointer;white-space:nowrap;">
+              + Ajouter
+            </button>
+          </div>
+
+          <!-- Destinataire transfert -->
+          <div id="dest-{{ distrib.id }}" style="display:none;margin-bottom:6px;">
+            <select name="distributeur_dest_id"
+                    style="width:100%;background:#fff;border:0.5px solid #e5e7eb;
+                           border-radius:8px;padding:8px 10px;font-size:12px;">
+              <option value="">— Choisir le destinataire —</option>
+              {% for d in distributeurs %}
+                {% if d.id != distrib.id %}
+                  <option value="{{ d.id }}">{{ d.nom }}</option>
+                {% endif %}
+              {% endfor %}
+            </select>
+          </div>
+
+          <!-- Note -->
+          <div id="note-{{ distrib.id }}" style="display:none;margin-bottom:6px;">
+            <input type="text" name="note" placeholder="Note (optionnelle)..."
+                   style="width:100%;background:#fff;border:0.5px solid #e5e7eb;
+                          border-radius:8px;padding:8px 10px;font-size:12px;">
+          </div>
+
+          <!-- Info saisie par -->
+          <div style="font-size:11px;padding:5px 8px;border-radius:8px;
+               {% if request.user.role == 'patron' %}background:#FAEEDA;color:#633806;
+               {% elif request.user.role == 'gestionnaire' %}background:#E1F5EE;color:#085041;
+               {% else %}background:#EDE9FE;color:#3C3489;{% endif %}">
+            <i class="ti ti-shield-check" style="font-size:12px;"></i>
+            Saisie par {{ request.user.nom }} ({{ request.user.get_role_display }})
+            {% if request.user.peut_valider %}— validation immédiate{% else %}— en attente de validation{% endif %}
+          </div>
+          <div style="font-size:11px;color:#6b7280;text-align:right;margin-top:4px;"
+               id="prev-{{ distrib.id }}"></div>
+        </form>
+        {% else %}
+        <div style="padding:10px 12px;background:#f9fafb;border-top:0.5px solid #e5e7eb;
+                    font-size:12px;color:#6b7280;">
+          Le compte de {{ distrib.nom }} est clôturé pour ce jour — aucun retrait ne peut être ajouté.
+        </div>
+        {% endif %}
+      </div>
+
+    </div>
+    {% empty %}
+    <div style="text-align:center;padding:40px;color:#9ca3af;font-size:13px;">
+      Aucun distributeur actif.
+    </div>
+    {% endfor %}
+  </div>
+
+</div>
+
+<!-- Bottom Nav -->
+<nav class="bottom-nav">
+  <a href="{% url 'dashboard_patron' %}" class="nav-item">
+    <i class="ti ti-layout-dashboard"></i><span>Accueil</span>
+  </a>
+  <a href="{% url 'sessions' %}" class="nav-item active">
+    <i class="ti ti-basket"></i><span>Sessions</span>
+  </a>
+  <a href="{% url 'cloture' %}" class="nav-item">
+    <i class="ti ti-checkup-list"></i><span>Clôture</span>
+  </a>
+  <a href="{% url 'fiche_paie_liste' %}" class="nav-item">
+    <i class="ti ti-wallet"></i><span>Paie</span>
+  </a>
+  <a href="{% url 'historique' %}" class="nav-item">
+    <i class="ti ti-history"></i><span>Historique</span>
+  </a>
+   
+</nav>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function toggleDistrib(id, chevId) {
+  var el   = document.getElementById(id);
+  var chev = document.getElementById(chevId);
+  var open = el.style.display !== 'none';
+  el.style.display = open ? 'none' : 'block';
+  chev.style.transform = open ? '' : 'rotate(180deg)';
+}
+function filterSessions(v) {
+  v = v.toLowerCase().trim();
+  document.querySelectorAll('#sessionList .card').forEach(function(c) {
+    c.style.display = (!v || c.dataset.name.includes(v)) ? '' : 'none';
+  });
+}
+function toggleTransfert(sel, destId) {
+  document.getElementById(destId).style.display =
+    (sel.value === 'transfert' || sel.value === 'reception') ? 'block' : 'none';
+}
+function toggleNote(sel, noteId) {
+  document.getElementById(noteId).style.display =
+    (sel.value !== 'normal') ? 'block' : 'none';
+}
+function previewCalc(input, prix, prevId) {
+  var q = parseInt(input.value) || 0;
+  var el = document.getElementById(prevId);
+  el.textContent = q > 0
+    ? q + ' × ' + prix + ' F = ' + (q * prix).toLocaleString('fr-FR') + ' F'
+    : '';
+}
+</script>
+{% endblock %}

@@ -1,0 +1,313 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load custom_filters %}
+
+{% block title %}DiackPain — Historique clients{% endblock %}
+
+{% block content %}
+<div class="topbar">
+  <div class="topbar-left">
+    <a href="{% url 'clients_liste' %}"
+       style="color:#EEA922;font-size:18px;margin-right:10px;text-decoration:none;">
+      <i class="ti ti-arrow-left"></i>
+    </a>
+    <div>
+      <div class="app-name">Historique clients</div>
+      <div class="app-sub">Toutes les clôtures archivées</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="role-pill">
+      <i class="ti ti-shield-check"></i> {{ request.user.nom }}
+    </div>
+  </div>
+</div>
+
+<!-- Recherche -->
+<div class="search-zone">
+  <form method="get" action="{% url 'historique_clients' %}">
+    <div class="search-wrap">
+      <i class="ti ti-search search-icon"></i>
+      <input type="text" name="q" value="{{ search }}"
+             placeholder="Rechercher un client ou distributeur..."
+             style="padding-right:60px;">
+      {% if search %}
+      <a href="{% url 'historique_clients' %}" style="position:absolute;right:12px;top:50%;
+         transform:translateY(-50%);color:rgba(255,255,255,0.5);font-size:12px;text-decoration:none;">
+        Effacer
+      </a>
+      {% endif %}
+    </div>
+    <input type="hidden" name="filtre" value="{{ filtre }}">
+    <input type="hidden" name="tri" value="{{ tri }}">
+    <input type="hidden" name="distributeur" value="{{ distrib_id }}">
+    <input type="hidden" name="mois" value="{{ mois_filtre }}">
+    <input type="hidden" name="annee" value="{{ annee_filtre }}">
+  </form>
+</div>
+
+<div class="page-body">
+
+  <!-- ── RÉSUMÉ MENSUEL ── -->
+
+  <!-- Sélecteur de mois -->
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+    <a href="?mois={{ mois_prev }}&annee={{ annee_prev }}&filtre={{ filtre }}&tri={{ tri }}&q={{ search }}&distributeur={{ distrib_id }}"
+       style="flex-shrink:0;width:32px;height:32px;display:flex;align-items:center;
+              justify-content:center;border-radius:8px;border:0.5px solid #e5e7eb;
+              color:#EEA922;text-decoration:none;background:#fff;">
+      <i class="ti ti-chevron-left"></i>
+    </a>
+    <div style="flex:1;text-align:center;font-size:13px;font-weight:700;color:#1a1a1a;">
+      <i class="ti ti-calendar-month" style="margin-right:5px;color:#EEA922;"></i>
+      {{ mois_nom }} {{ annee_filtre }}
+    </div>
+    <a href="?mois={{ mois_next }}&annee={{ annee_next }}&filtre={{ filtre }}&tri={{ tri }}&q={{ search }}&distributeur={{ distrib_id }}"
+       style="flex-shrink:0;width:32px;height:32px;display:flex;align-items:center;
+              justify-content:center;border-radius:8px;border:0.5px solid #e5e7eb;
+              color:#EEA922;text-decoration:none;background:#fff;">
+      <i class="ti ti-chevron-right"></i>
+    </a>
+  </div>
+
+  <!-- Chiffres du mois -->
+  <div class="card" style="margin-bottom:10px;overflow:hidden;">
+    <div class="card-header">
+      <span class="card-title">
+        <i class="ti ti-chart-bar" style="margin-right:6px;color:#EEA922;"></i>
+        Résumé — {{ mois_nom }} {{ annee_filtre }}
+      </span>
+      <span style="font-size:11px;color:#6b7280;">{{ resume_mensuel.nb_clotures }} clôture{{ resume_mensuel.nb_clotures|pluralize }}</span>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:#f3f4f6;">
+      <div style="background:#fff;padding:14px;text-align:center;">
+        <div style="font-size:10px;color:#9ca3af;text-transform:uppercase;letter-spacing:0.5px;">Total attendu</div>
+        <div style="font-size:20px;font-weight:800;color:#1a1a1a;margin-top:6px;">{{ resume_mensuel.total_attendu }} F</div>
+      </div>
+      <div style="background:#fff;padding:14px;text-align:center;">
+        <div style="font-size:10px;color:#9ca3af;text-transform:uppercase;letter-spacing:0.5px;">Total versé</div>
+        <div style="font-size:20px;font-weight:800;color:#1D9E75;margin-top:6px;">{{ resume_mensuel.total_verse }} F</div>
+      </div>
+      <div style="background:#fff;padding:14px;text-align:center;">
+        <div style="font-size:10px;color:#9ca3af;text-transform:uppercase;letter-spacing:0.5px;">Pains vendus</div>
+        <div style="font-size:20px;font-weight:800;color:#1a1a1a;margin-top:6px;">{{ resume_mensuel.total_pains }}</div>
+      </div>
+      <div style="background:#fff;padding:14px;text-align:center;">
+        <div style="font-size:10px;color:#9ca3af;text-transform:uppercase;letter-spacing:0.5px;">Reliquats</div>
+        <div style="font-size:20px;font-weight:800;margin-top:6px;
+                      color:{% if resume_mensuel.total_reliquat > 0 %}#C62828{% else %}#1D9E75{% endif %};">
+          {{ resume_mensuel.total_reliquat }} F
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Séparateur -->
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+    <div style="flex:1;height:1px;background:#e5e7eb;"></div>
+    <span style="font-size:11px;color:#9ca3af;text-transform:uppercase;letter-spacing:0.5px;white-space:nowrap;">
+      <i class="ti ti-history" style="margin-right:4px;"></i>Historique par période
+    </span>
+    <div style="flex:1;height:1px;background:#e5e7eb;"></div>
+  </div>
+
+  <!-- ── FILTRES + TRI ── -->
+  <div class="filters" style="margin-bottom:10px;">
+    <a href="?filtre=tous&tri={{ tri }}&q={{ search }}&distributeur={{ distrib_id }}&mois={{ mois_filtre }}&annee={{ annee_filtre }}"
+       class="filter-chip {% if filtre == 'tous' %}active{% endif %}">Tous</a>
+    <a href="?filtre=solde&tri={{ tri }}&q={{ search }}&distributeur={{ distrib_id }}&mois={{ mois_filtre }}&annee={{ annee_filtre }}"
+       class="filter-chip {% if filtre == 'solde' %}active{% endif %}">Soldés</a>
+    <a href="?filtre=reliquat&tri={{ tri }}&q={{ search }}&distributeur={{ distrib_id }}&mois={{ mois_filtre }}&annee={{ annee_filtre }}"
+       class="filter-chip {% if filtre == 'reliquat' %}active{% endif %}">Avec reliquat</a>
+    <a href="?filtre=attente&tri={{ tri }}&q={{ search }}&distributeur={{ distrib_id }}&mois={{ mois_filtre }}&annee={{ annee_filtre }}"
+       class="filter-chip {% if filtre == 'attente' %}active{% endif %}">En attente</a>
+  </div>
+
+  <div style="display:flex;gap:8px;margin-bottom:12px;">
+    <select onchange="window.location='?tri='+this.value+'&filtre={{ filtre }}&q={{ search }}&distributeur={{ distrib_id }}&mois={{ mois_filtre }}&annee={{ annee_filtre }}'"
+            style="flex:1;background:#fff;border:0.5px solid #e5e7eb;border-radius:8px;
+                   padding:7px 10px;font-size:12px;color:#1a1a1a;">
+      <option value="date_desc" {% if tri == 'date_desc' %}selected{% endif %}>Date (plus récent)</option>
+      <option value="date_asc"  {% if tri == 'date_asc'  %}selected{% endif %}>Date (plus ancien)</option>
+      <option value="montant_desc" {% if tri == 'montant_desc' %}selected{% endif %}>Montant décroissant</option>
+      <option value="nom"       {% if tri == 'nom'       %}selected{% endif %}>Nom A–Z</option>
+      <option value="reliquat"  {% if tri == 'reliquat'  %}selected{% endif %}>Reliquat décroissant</option>
+    </select>
+
+    <select onchange="window.location='?distributeur='+this.value+'&filtre={{ filtre }}&tri={{ tri }}&q={{ search }}&mois={{ mois_filtre }}&annee={{ annee_filtre }}'"
+            style="flex:1;background:#fff;border:0.5px solid #e5e7eb;border-radius:8px;
+                   padding:7px 10px;font-size:12px;color:#1a1a1a;">
+      <option value="">Tous les distributeurs</option>
+      {% for d in distributeurs %}
+      <option value="{{ d.id }}" {% if distrib_id == d.id|stringformat:"s" %}selected{% endif %}>
+        {{ d.nom }}
+      </option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <!-- Synthèse globale -->
+  <div class="card" style="margin-bottom:14px;overflow:hidden;">
+    <div class="card-header">
+      <span class="card-title">Synthèse globale</span>
+      <span style="font-size:11px;color:#6b7280;">Depuis le début</span>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);">
+      <div style="padding:10px 8px;text-align:center;border-right:0.5px solid #e5e7eb;">
+        <div style="font-size:10px;color:#6b7280;margin-bottom:3px;">Total attendu</div>
+        <div style="font-size:13px;font-weight:600;">{{ synthese.total_attendu|default:0 }} F</div>
+      </div>
+      <div style="padding:10px 8px;text-align:center;border-right:0.5px solid #e5e7eb;">
+        <div style="font-size:10px;color:#6b7280;margin-bottom:3px;">Total versé</div>
+        <div style="font-size:13px;font-weight:600;color:#1D9E75;">{{ synthese.total_verse|default:0 }} F</div>
+      </div>
+      <div style="padding:10px 8px;text-align:center;">
+        <div style="font-size:10px;color:#6b7280;margin-bottom:3px;">Reliquats actifs</div>
+        <div style="font-size:13px;font-weight:600;color:#C62828;">{{ synthese.total_reliquat|default:0 }} F</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── LISTE DES VERSEMENTS ── -->
+  {% for v in versements %}
+  <div class="card" style="margin-bottom:8px;cursor:pointer;"
+       onclick="toggleDetail('detail-{{ v.id }}','chev-{{ v.id }}')">
+
+    <div style="padding:10px 12px;display:flex;align-items:center;gap:10px;">
+      <div class="avatar av-distrib">{{ v.client.nom|slice:":2"|upper }}</div>
+
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:13px;font-weight:600;color:#1a1a1a;">{{ v.client.nom }}</div>
+        <div style="font-size:11px;color:#6b7280;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+          <span style="background:#EDE9FE;color:#3C3489;padding:1px 5px;border-radius:6px;
+                       font-size:10px;font-weight:600;margin-right:4px;">
+            {{ v.client.distributeur.nom }}
+          </span>
+          {{ v.journee.date|date:"d/m/Y" }}
+        </div>
+      </div>
+
+      <div style="text-align:right;flex-shrink:0;">
+        <div style="font-size:13px;font-weight:600;">{{ v.montant_attendu }} F</div>
+        {% if v.est_cloture %}
+          {% if v.nouveau_reliquat == 0 %}
+            <span class="badge badge-ok">Soldé ✓</span>
+          {% else %}
+            <span class="badge badge-reliquat">Reliquat {{ v.nouveau_reliquat }} F</span>
+          {% endif %}
+        {% else %}
+          <span class="badge badge-pending">En attente</span>
+        {% endif %}
+      </div>
+
+      <i class="ti ti-chevron-down" id="chev-{{ v.id }}"
+         style="color:#9ca3af;font-size:16px;transition:transform .2s;flex-shrink:0;"></i>
+    </div>
+
+    <!-- Détail expandable -->
+    <div id="detail-{{ v.id }}" style="display:none;">
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);
+                  padding:8px 12px;background:#f9fafb;border-top:0.5px solid #e5e7eb;">
+        <div style="text-align:center;">
+          <div style="font-size:10px;color:#6b7280;margin-bottom:2px;">Souba</div>
+          <div style="font-size:12px;font-weight:600;">{{ v.pains_souba }}</div>
+        </div>
+        <div style="text-align:center;">
+          <div style="font-size:10px;color:#6b7280;margin-bottom:2px;">Nguone</div>
+          <div style="font-size:12px;font-weight:600;">{{ v.pains_nguone_veille }}</div>
+        </div>
+        <div style="text-align:center;">
+          <div style="font-size:10px;color:#6b7280;margin-bottom:2px;">Retournés</div>
+          <div style="font-size:12px;font-weight:600;color:#C62828;">{{ v.pains_retournes }}</div>
+        </div>
+        <div style="text-align:center;">
+          <div style="font-size:10px;color:#6b7280;margin-bottom:2px;">Vendus</div>
+          <div style="font-size:12px;font-weight:600;">{{ v.pains_vendus }}</div>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;padding:6px 12px;
+                  background:#f9fafb;border-top:0.5px solid #e5e7eb;">
+        <span style="font-size:11px;color:#6b7280;">Reliquat</span>
+        <span style="font-size:12px;font-weight:600;
+                    color:{% if v.nouveau_reliquat > 0 %}#C62828{% else %}#1D9E75{% endif %};">
+          {{ v.nouveau_reliquat }} F
+        </span>
+      </div>
+      {% if v.frais > 0 %}
+      <div style="padding:6px 12px;background:#f9fafb;border-top:0.5px solid #e5e7eb;
+                  display:flex;justify-content:space-between;">
+        <span style="font-size:11px;color:#6b7280;">Frais déduits</span>
+        <span style="font-size:11px;color:#1D9E75;">− {{ v.frais }} F</span>
+      </div>
+      {% endif %}
+      <div style="padding:8px 12px;background:#f9fafb;border-top:0.5px solid #e5e7eb;
+                  display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:11px;color:#6b7280;">Versé réellement</span>
+        <span style="font-size:13px;font-weight:600;">{{ v.montant_verse }} F</span>
+      </div>
+      {% if v.valide_par %}
+      <div style="padding:6px 12px;background:#f9fafb;border-top:0.5px solid #e5e7eb;
+                  display:flex;justify-content:space-between;">
+        <span style="font-size:11px;color:#6b7280;">Clôturé par</span>
+        <span style="font-size:11px;color:#1a1a1a;">
+          {{ v.valide_par.nom }} · {{ v.date_cloture|date:"d/m/Y H:i" }}
+        </span>
+      </div>
+      {% endif %}
+      
+    </div>
+
+  </div>
+  {% empty %}
+  <div style="text-align:center;padding:60px 20px;color:#9ca3af;">
+    <i class="ti ti-history" style="font-size:48px;display:block;margin-bottom:12px;"></i>
+    <div style="font-size:14px;font-weight:600;margin-bottom:6px;">Aucun versement trouvé</div>
+    <div style="font-size:12px;">
+      {% if search %}Aucun résultat pour "{{ search }}".{% else %}Aucune clôture enregistrée.{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+
+  <!-- Pagination -->
+  {% if page_obj.has_other_pages %}
+  <div style="display:flex;justify-content:center;align-items:center;gap:10px;padding:16px 0 4px;">
+    {% if page_obj.has_previous %}
+    <a href="?page={{ page_obj.previous_page_number }}&filtre={{ filtre }}&tri={{ tri }}&q={{ search }}&distributeur={{ distrib_id }}&mois={{ mois_filtre }}&annee={{ annee_filtre }}"
+       class="btn-secondary" style="padding:8px 14px;font-size:12px;text-decoration:none;">
+      <i class="ti ti-chevron-left"></i> Précédent
+    </a>
+    {% endif %}
+    <span style="font-size:12px;color:var(--text-secondary);">
+      Page {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}
+    </span>
+    {% if page_obj.has_next %}
+    <a href="?page={{ page_obj.next_page_number }}&filtre={{ filtre }}&tri={{ tri }}&q={{ search }}&distributeur={{ distrib_id }}&mois={{ mois_filtre }}&annee={{ annee_filtre }}"
+       class="btn-secondary" style="padding:8px 14px;font-size:12px;text-decoration:none;">
+      Suivant <i class="ti ti-chevron-right"></i>
+    </a>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <div style="margin-bottom:80px;"></div>
+</div>
+
+<nav class="bottom-nav">
+  <a href="{% url 'clients_liste' %}" class="nav-item"><i class="ti ti-users-group"></i><span>Accueil</span></a>
+  <a href="{% url 'saisie_client' %}" class="nav-item"><i class="ti ti-basket"></i><span>Sessions</span></a>
+  <a href="{% url 'cloture_clients' %}" class="nav-item"><i class="ti ti-checkup-list"></i><span>Clôture</span></a>
+  <a href="{% url 'historique_clients' %}" class="nav-item active"><i class="ti ti-history"></i><span>Historique</span></a>
+</nav>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function toggleDetail(id, chevId) {
+  var el   = document.getElementById(id);
+  var chev = document.getElementById(chevId);
+  var open = el.style.display !== 'none';
+  el.style.display = open ? 'none' : 'block';
+  chev.style.transform = open ? '' : 'rotate(180deg)';
+}
+</script>
+{% endblock %}

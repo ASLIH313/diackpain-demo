@@ -1,0 +1,109 @@
+<!-- diackpain/users/templates/users/login.html -->
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}DiackPain — Connexion{% endblock %}
+
+{% block content %}
+    <div class="login-screen">
+
+        <div class="login-logo">
+            <div class="login-logo-icon">
+            <i class="ti ti-building-store"></i>
+            </div>
+            <h1 class="login-logo-name">DiackPain</h1>
+            <p class="login-logo-sub">Système de gestion</p>
+        </div>
+
+        <div class="login-card">
+            <h2 class="login-card-title">Connexion</h2>
+            <p class="login-card-sub">Entrez vos identifiants pour accéder à votre espace</p>
+
+            <form method="post" novalidate>
+            {% csrf_token %}
+
+            <div class="form-field">
+                <label class="form-label">{{ form.telephone.label }}</label>
+                <div class="form-input-wrap">
+                <i class="ti ti-phone form-icon"></i>
+                {{ form.telephone }}
+                </div>
+                {% if form.telephone.errors %}
+                <span class="form-error">{{ form.telephone.errors.0 }}</span>
+                {% endif %}
+            </div>
+
+            <div class="form-field">
+                <label class="form-label">{{ form.password.label }}</label>
+                <div class="form-input-wrap">
+                <i class="ti ti-lock form-icon"></i>
+                {{ form.password }}
+                <i class="ti ti-eye form-eye" id="togglePwd" onclick="togglePassword()"></i>
+                </div>
+                {% if form.password.errors %}
+                <span class="form-error">{{ form.password.errors.0 }}</span>
+                {% endif %}
+            </div>
+
+            <button type="submit" class="btn-login">Se connecter</button>
+            </form>
+
+            <div class="login-forgot">
+            Mot de passe oublié ?
+            <span>Contacter l'administrateur</span>
+            </div>
+
+            <div class="login-divider"></div>
+
+            <p class="login-roles-title">Rôles disponibles</p>
+            <div class="login-roles">
+            <div class="login-role">
+                <div class="role-dot dot-patron"></div>
+                <div>
+                <div class="role-name">Patron</div>
+                <div class="role-desc">Accès total</div>
+                </div>
+            </div>
+            <div class="login-role">
+                <div class="role-dot dot-gest"></div>
+                <div>
+                <div class="role-name">Gestionnaire</div>
+                <div class="role-desc">Sessions & clôture</div>
+                </div>
+            </div>
+            <div class="login-role">
+                <div class="role-dot dot-distrib"></div>
+                <div>
+                <div class="role-name">Distributeur</div>
+                <div class="role-desc">Son espace uniquement</div>
+                </div>
+            </div>
+            <div class="login-role">
+                <div class="role-dot dot-boutique"></div>
+                <div>
+                <div class="role-name">Boutique</div>
+                <div class="role-desc">Pain + ventes</div>
+                </div>
+            </div>
+            </div>
+        </div>
+
+    </div>
+{% endblock %}
+
+{% block extra_js %}
+    <script>
+    function togglePassword() {
+    const input = document.querySelector('input[type="password"], input[name="password"]');
+    const icon  = document.getElementById('togglePwd');
+    if (!input) return;
+    if (input.type === 'password') {
+        input.type = 'text';
+        icon.className = 'ti ti-eye-off form-eye';
+    } else {
+        input.type = 'password';
+        icon.className = 'ti ti-eye form-eye';
+    }
+    }
+    </script>
+{% endblock %}

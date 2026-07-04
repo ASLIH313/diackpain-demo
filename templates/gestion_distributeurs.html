@@ -1,0 +1,228 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}DiackPain — Gestion des distributeurs{% endblock %}
+
+{% block content %}
+<div class="topbar">
+  <div class="topbar-left">
+    <a href="{% url 'dashboard_patron' %}"
+       style="color:#EEA922;font-size:18px;margin-right:10px;text-decoration:none;">
+      <i class="ti ti-arrow-left"></i>
+    </a>
+    <div>
+      <div class="app-name">Gestion des distributeurs</div>
+      <div class="app-sub">Annuaire & administration</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="role-pill">
+      <i class="ti ti-shield-check"></i> {{ request.user.nom }}
+    </div>
+  </div>
+</div>
+
+<!-- Recherche -->
+<div class="search-zone">
+  <form method="get" action="{% url 'gestion_distributeurs' %}">
+    <div class="search-wrap">
+      <i class="ti ti-search search-icon"></i>
+      <input type="text" name="q" value="{{ search }}"
+             placeholder="Rechercher un distributeur..."
+             style="padding-right:60px;">
+      {% if search %}
+      <a href="{% url 'gestion_distributeurs' %}" style="position:absolute;right:12px;top:50%;
+         transform:translateY(-50%);color:rgba(255,255,255,0.5);
+         font-size:12px;text-decoration:none;">Effacer</a>
+      {% endif %}
+    </div>
+    {% if filtre != 'tous' %}
+    <input type="hidden" name="filtre" value="{{ filtre }}">
+    {% endif %}
+  </form>
+</div>
+
+<div class="page-body">
+
+  <!-- Stats -->
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;">
+    <div class="card" style="text-align:center;padding:10px 8px;margin-bottom:0;">
+      <div style="font-size:10px;color:#6b7280;margin-bottom:3px;">Total</div>
+      <div style="font-size:18px;font-weight:600;">{{ total }}</div>
+    </div>
+    <div class="card" style="text-align:center;padding:10px 8px;margin-bottom:0;">
+      <div style="font-size:10px;color:#6b7280;margin-bottom:3px;">Actifs</div>
+      <div style="font-size:18px;font-weight:600;color:#1D9E75;">{{ nb_actifs }}</div>
+    </div>
+    <div class="card" style="text-align:center;padding:10px 8px;margin-bottom:0;">
+      <div style="font-size:10px;color:#6b7280;margin-bottom:3px;">Reliquats</div>
+      <div style="font-size:14px;font-weight:600;color:#C62828;">{{ total_reliquats }} F</div>
+    </div>
+  </div>
+
+  <!-- Filtres -->
+  <div class="filters" style="margin-bottom:12px;">
+    <a href="?filtre=tous{% if search %}&q={{ search }}{% endif %}"
+       class="filter-chip {% if filtre == 'tous' %}active{% endif %}">
+      Tous ({{ total }})
+    </a>
+    <a href="?filtre=actif{% if search %}&q={{ search }}{% endif %}"
+       class="filter-chip {% if filtre == 'actif' %}active{% endif %}">
+      Actifs ({{ nb_actifs }})
+    </a>
+    <a href="?filtre=suspendu{% if search %}&q={{ search }}{% endif %}"
+       class="filter-chip {% if filtre == 'suspendu' %}active{% endif %}">
+      Suspendus ({{ nb_suspendus }})
+    </a>
+  </div>
+
+  <!-- Bouton ajouter -->
+  <button onclick="document.getElementById('modalAjout').style.display='flex'"
+          class="btn-primary" style="width:100%;margin-bottom:14px;
+                 display:flex;align-items:center;justify-content:center;gap:6px;">
+    <i class="ti ti-plus"></i> Ajouter un distributeur
+  </button>
+
+  <!-- Liste -->
+  <div id="distribList">
+    {% for d in distributeurs %}
+    <div class="card" style="margin-bottom:8px;{% if not d.is_active %}opacity:0.6;{% endif %}">
+      <div style="padding:12px 14px;display:flex;align-items:center;gap:12px;">
+        <div class="avatar av-distrib" style="flex-shrink:0;">
+          {{ d.nom|slice:":2"|upper }}
+        </div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:14px;font-weight:600;color:#1a1a1a;">
+            {{ d.nom }}
+            {% if not d.is_active %}
+              <span class="badge badge-absent" style="margin-left:6px;">Suspendu</span>
+            {% else %}
+              <span class="badge badge-ok" style="margin-left:6px;">Actif</span>
+            {% endif %}
+          </div>
+          <div style="font-size:11px;color:#6b7280;margin-top:2px;">
+            {{ d.telephone }} · {{ d.prix_unitaire }} F/pain
+            {% if d.reliquat > 0 %}
+              · <span style="color:#C62828;">Reliquat : {{ d.reliquat }} F</span>
+            {% elif d.reliquat < 0 %}
+              · <span style="color:#1D9E75;">Avance : {{ d.reliquat_abs }} F</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="uc-actions" style="display:flex;border-top:0.5px solid var(--border);">
+        <a href="{% url 'fiche_distributeur' d.id %}"
+           style="flex:1;text-align:center;padding:9px;font-size:12px;
+                  color:#1C1B2E;text-decoration:none;border-right:0.5px solid var(--border);">
+          <i class="ti ti-settings" style="font-size:13px;"></i> Gérer
+        </a>
+        <a href="{% url 'historique' %}?distributeur={{ d.id }}"
+           style="flex:1;text-align:center;padding:9px;font-size:12px;
+                  color:#1C1B2E;text-decoration:none;border-right:0.5px solid var(--border);">
+          <i class="ti ti-history" style="font-size:13px;"></i> Historique
+        </a>
+        <form method="post" action="{% url 'toggle_actif_distributeur' d.id %}"
+              style="flex:1;"
+              onsubmit="return confirm('{% if d.is_active %}Suspendre{% else %}Réactiver{% endif %} {{ d.nom }} ?');">
+          {% csrf_token %}
+          <button type="submit"
+                  style="width:100%;padding:9px;font-size:12px;border:none;background:transparent;
+                         cursor:pointer;
+                         color:{% if d.is_active %}#C62828{% else %}#1D9E75{% endif %};">
+            {% if d.is_active %}
+              <i class="ti ti-user-off" style="font-size:13px;"></i> Suspendre
+            {% else %}
+              <i class="ti ti-user-check" style="font-size:13px;"></i> Réactiver
+            {% endif %}
+          </button>
+        </form>
+      </div>
+    </div>
+    {% empty %}
+    <div style="text-align:center;padding:40px;color:#9ca3af;font-size:13px;">
+      {% if search %}
+        Aucun distributeur ne correspond à "{{ search }}".
+      {% else %}
+        Aucun distributeur enregistré.
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if page_obj.has_other_pages %}
+  <div style="display:flex;justify-content:center;align-items:center;gap:10px;padding:16px 0 4px;">
+    {% if page_obj.has_previous %}
+      <a href="?filtre={{ filtre }}&q={{ search }}&page={{ page_obj.previous_page_number }}"
+         class="btn-secondary" style="padding:8px 14px;font-size:12px;text-decoration:none;">
+        <i class="ti ti-chevron-left"></i> Précédent
+      </a>
+    {% endif %}
+    <span style="font-size:12px;color:var(--text-secondary);">
+      Page {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}
+    </span>
+    {% if page_obj.has_next %}
+      <a href="?filtre={{ filtre }}&q={{ search }}&page={{ page_obj.next_page_number }}"
+         class="btn-secondary" style="padding:8px 14px;font-size:12px;text-decoration:none;">
+        Suivant <i class="ti ti-chevron-right"></i>
+      </a>
+    {% endif %}
+  </div>
+  {% endif %}
+
+</div>
+
+<!-- Modal ajout -->
+<div id="modalAjout" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);
+     align-items:flex-end;justify-content:center;z-index:200;">
+  <div style="background:#fff;border-radius:12px 12px 0 0;padding:20px 16px;
+              width:100%;max-width:480px;max-height:85vh;overflow-y:auto;">
+    <div style="font-size:15px;font-weight:600;margin-bottom:4px;">Nouveau distributeur</div>
+    <div style="font-size:12px;color:#6b7280;margin-bottom:16px;">
+      Fiche gérée — pas de compte de connexion personnel
+    </div>
+
+    <form method="post" action="{% url 'ajouter_distributeur' %}">
+      {% csrf_token %}
+
+      <div style="margin-bottom:12px;">
+        <div style="font-size:11px;color:#6b7280;margin-bottom:5px;">Nom complet</div>
+        <input type="text" name="nom" required placeholder="Ex: Moussa Diallo"
+               style="width:100%;background:#f9fafb;border:0.5px solid #e5e7eb;
+                      border-radius:8px;padding:10px 12px;font-size:14px;">
+      </div>
+
+      <div style="margin-bottom:12px;">
+        <div style="font-size:11px;color:#6b7280;margin-bottom:5px;">Téléphone</div>
+        <input type="tel" name="telephone" required placeholder="77 000 00 00"
+               style="width:100%;background:#f9fafb;border:0.5px solid #e5e7eb;
+                      border-radius:8px;padding:10px 12px;font-size:14px;">
+      </div>
+
+      <div style="margin-bottom:16px;">
+        <div style="font-size:11px;color:#6b7280;margin-bottom:5px;">Prix unitaire (F/pain)</div>
+        <input type="number" name="prix_unitaire" value="130" min="0"
+               style="width:100%;background:#f9fafb;border:0.5px solid #e5e7eb;
+                      border-radius:8px;padding:10px 12px;font-size:14px;text-align:right;">
+      </div>
+
+      <button type="submit" class="btn-primary" style="width:100%;margin-bottom:8px;">
+        ✓ Ajouter
+      </button>
+      <button type="button" onclick="document.getElementById('modalAjout').style.display='none'"
+              class="btn-secondary" style="width:100%;">
+        Annuler
+      </button>
+    </form>
+  </div>
+</div>
+
+<nav class="bottom-nav">
+  <a href="{% url 'dashboard_patron' %}" class="nav-item"><i class="ti ti-layout-dashboard"></i><span>Accueil</span></a>
+  <a href="{% url 'sessions' %}" class="nav-item"><i class="ti ti-basket"></i><span>Sessions</span></a>
+  <a href="{% url 'cloture' %}" class="nav-item"><i class="ti ti-checkup-list"></i><span>Clôture</span></a>
+  <a href="{% url 'fiche_paie_liste' %}" class="nav-item"><i class="ti ti-wallet"></i><span>Paie</span></a>
+  <!-- <a href="{% url 'boutique' %}" class="nav-item nav-boutique"><i class="ti ti-building-store"></i><span>Boutique</span></a> -->
+  <a href="{% url 'historique' %}" class="nav-item"><i class="ti ti-history"></i><span>Historique</span></a>
+</nav>
+{% endblock %}
